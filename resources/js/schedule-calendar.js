@@ -27,6 +27,10 @@ window.initEmployeeScheduleCalendar = function (config) {
         calendarEl._fcDraggableInstance.destroy();
         calendarEl._fcDraggableInstance = null;
     }
+    if (calendarEl._fcAppDraggableInstance && typeof calendarEl._fcAppDraggableInstance.destroy === 'function') {
+        calendarEl._fcAppDraggableInstance.destroy();
+        calendarEl._fcAppDraggableInstance = null;
+    }
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
         || config.csrfToken 
@@ -34,6 +38,33 @@ window.initEmployeeScheduleCalendar = function (config) {
 
     const employeeId = config.employeeId;
     const canEdit = config.canEdit !== undefined ? config.canEdit : true;
+
+    const applicationTypes = Array.isArray(config.applicationTypes) && config.applicationTypes.length > 0
+        ? [...config.applicationTypes]
+        : [
+            { key: 'official_time', label: 'Official Time', print_label: 'Official Time ( OT )', badge: 'OT', color: '#0f766e', border_color: '#115e59' },
+            { key: 'official_business', label: 'Official Business', print_label: 'Official Business ( OB )', badge: 'OB', color: '#1d4ed8', border_color: '#1e40af' },
+            { key: 'vacation_leave', label: 'Vacation Leave', print_label: 'Leave (Vacation Leave)', badge: 'VL', color: '#7c3aed', border_color: '#6d28d9' },
+            { key: 'sick_leave', label: 'Sick Leave', print_label: 'Leave (Sick Leave)', badge: 'SL', color: '#be123c', border_color: '#9f1239' },
+            { key: 'forced_leave', label: 'Forced Leave', print_label: 'Leave (Forced Leave)', badge: 'FL', color: '#b45309', border_color: '#92400e' },
+            { key: 'special_privilege_leave', label: 'Special Privilege Leave', print_label: 'Leave (Special Privilege Leave)', badge: 'SPL', color: '#a21caf', border_color: '#86198f' },
+            { key: 'cto', label: 'Compensatory Time Off', print_label: 'Compensatory Time Off ( C T O )', badge: 'CTO', color: '#0369a1', border_color: '#075985' },
+            { key: 'custom', label: 'Other / Custom', print_label: '', badge: 'CUSTOM', color: '#475569', border_color: '#334155' },
+        ];
+
+    const storeApplicationUrl = config.storeApplicationUrl || config.storeUrl.replace('/store', '/applications/store');
+    const updateApplicationDropResizeUrl = config.updateApplicationDropResizeUrl || config.updateDropResizeUrl.replace('/update-drop-resize', '/applications/update-drop-resize');
+    const updateApplicationUrl = config.updateApplicationUrl || config.updateUrl.replace('/update/', '/applications/update/');
+    const destroyApplicationUrl = config.destroyApplicationUrl || config.destroyUrl.replace('/destroy/', '/applications/destroy/');
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
 
     // Load dynamic shift presets from configuration or scrape from external palette in DOM
     let shiftPresets = Array.isArray(config.shiftPresets) ? [...config.shiftPresets] : [];
@@ -134,11 +165,44 @@ window.initEmployeeScheduleCalendar = function (config) {
                     borderColor: eventEl.getAttribute('data-border') || '#0284c7',
                     textColor: '#ffffff',
                     extendedProps: {
+                        event_kind: 'shift',
                         is_shifting: eventEl.getAttribute('data-shifting') === '1',
                         first_in: eventEl.getAttribute('data-first-in') || '08:00:00',
                         first_out: eventEl.getAttribute('data-first-out') || null,
                         second_in: eventEl.getAttribute('data-second-in') || null,
                         second_out: eventEl.getAttribute('data-second-out') || '16:00:00',
+                    }
+                };
+            }
+        });
+    }
+
+    // Initialize external draggable Day Applications palette if available
+    const appPaletteEl = config.applicationPaletteId ? document.getElementById(config.applicationPaletteId) : null;
+    if (appPaletteEl && canEdit) {
+        appPaletteEl.addEventListener('pointerdown', function (e) {
+            const appItem = e.target.closest('.fc-app-item');
+            if (appItem) {
+                isDraggingItem = true;
+            }
+        });
+
+        calendarEl._fcAppDraggableInstance = new Draggable(appPaletteEl, {
+            itemSelector: '.fc-app-item',
+            appendTo: document.body,
+            minDistance: 0,
+            eventData: function (eventEl) {
+                return {
+                    title: eventEl.getAttribute('data-title') || 'Application',
+                    allDay: true,
+                    backgroundColor: eventEl.getAttribute('data-color') || '#7c3aed',
+                    borderColor: eventEl.getAttribute('data-border') || '#6d28d9',
+                    textColor: '#ffffff',
+                    classNames: ['fc-event-application'],
+                    extendedProps: {
+                        event_kind: 'application',
+                        application_type: eventEl.getAttribute('data-app-type') || 'official_time',
+                        badge: eventEl.getAttribute('data-badge') || 'APP',
                     }
                 };
             }
@@ -210,6 +274,10 @@ window.initEmployeeScheduleCalendar = function (config) {
                                 <span style="font-size:0.8rem; color:#b91c1c;">Permanently deletes ALL duty schedules plotted for this staff member.</span>
                             </div>
                         </label>
+                        <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px dashed #c4b5fd; background-color:#f5f3ff; border-radius:8px; cursor:pointer; margin-top:2px;">
+                            <input id="swal-clear-include-apps" type="checkbox" style="width:16px; height:16px; accent-color:#7c3aed;">
+                            <span style="font-size:0.82rem; color:#4c1d95;"><strong>Also clear marked Day Applications</strong> in this scope</span>
+                        </label>
                     </div>
                 </div>
             `,
@@ -223,10 +291,12 @@ window.initEmployeeScheduleCalendar = function (config) {
             if (!result.isConfirmed) return;
 
             const selectedScope = document.querySelector('input[name="clear-scope"]:checked')?.value || 'period';
+            const includeApplications = document.getElementById('swal-clear-include-apps')?.checked ?? false;
             const clearUrl = config.clearAllUrl || (config.storeUrl.replace('/store', '/clear-all'));
 
             const payload = {
                 employee_id: employeeId,
+                include_applications: includeApplications,
             };
 
             if (selectedScope === 'period' && viewStart && viewEnd) {
@@ -298,7 +368,14 @@ window.initEmployeeScheduleCalendar = function (config) {
             const title = (event.title || '').trim();
 
             const container = document.createElement('div');
-            container.className = 'fc-event-custom-content flex items-center justify-center w-full overflow-hidden text-xs font-semibold px-1 py-0.5';
+            container.className = 'fc-event-custom-content flex items-center justify-center gap-1 w-full overflow-hidden text-xs font-semibold px-1 py-0.5';
+
+            if (ext.event_kind === 'application') {
+                const badgeSpan = document.createElement('span');
+                badgeSpan.style.cssText = 'font-size:9px; font-family:monospace; padding:0 4px; border-radius:3px; background:rgba(0,0,0,0.28); flex-shrink:0; letter-spacing:0.02em;';
+                badgeSpan.textContent = ext.badge || 'APP';
+                container.appendChild(badgeSpan);
+            }
 
             const titleSpan = document.createElement('span');
             titleSpan.className = 'fc-event-custom-title truncate';
@@ -366,6 +443,78 @@ window.initEmployeeScheduleCalendar = function (config) {
             const dtrDate = lastDroppedDateStr || formatLocalDate(info.event.start);
             lastDroppedDateStr = null;
 
+            // Handle Day Application drop
+            if (ext.event_kind === 'application') {
+                const appType = ext.application_type || 'official_time';
+
+                const submitApplication = (customLabel = null) => {
+                    fetch(storeApplicationUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify({
+                            employee_id: employeeId,
+                            dtr_date: dtrDate,
+                            application_type: appType,
+                            custom_label: customLabel,
+                        }),
+                    })
+                    .then(async r => {
+                        const res = await r.json().catch(() => ({}));
+                        if (r.ok && res.success) {
+                            info.event.remove();
+                            Toast.fire({ icon: 'success', title: `Application marked for ${dtrDate}` });
+                            calendar.refetchEvents();
+                        } else {
+                            info.revert();
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Could Not Mark Application',
+                                text: res.error || res.message || 'Failed to mark day application.',
+                                confirmButtonColor: '#7c3aed',
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        info.revert();
+                        Toast.fire({ icon: 'error', title: 'Network error occurred.' });
+                    });
+                };
+
+                if (appType === 'custom') {
+                    Swal.fire({
+                        title: `Custom Application (${dtrDate})`,
+                        input: 'text',
+                        inputLabel: 'Label to display on printed DTR (when no punches exist)',
+                        inputPlaceholder: 'e.g., Maternity Leave, Seminar, Training',
+                        inputAttributes: { maxlength: 60 },
+                        showCancelButton: true,
+                        confirmButtonText: 'Mark Day',
+                        confirmButtonColor: '#7c3aed',
+                        cancelButtonColor: '#64748b',
+                        inputValidator: (value) => {
+                            if (!value || !value.trim()) {
+                                return 'Please enter an application label.';
+                            }
+                        }
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            submitApplication(result.value.trim());
+                        } else {
+                            info.revert();
+                        }
+                    });
+                } else {
+                    submitApplication(null);
+                }
+                return;
+            }
+
             // Calculate formatted time
             const firstIn = ext.first_in || '08:00:00';
             const secondOut = ext.second_out || '16:00:00';
@@ -393,6 +542,7 @@ window.initEmployeeScheduleCalendar = function (config) {
             .then(async r => {
                 const res = await r.json().catch(() => ({}));
                 if (r.ok && res.success) {
+                    info.event.remove();
                     Toast.fire({ icon: 'success', title: 'Shift plotted for ' + dtrDate });
                     calendar.refetchEvents();
                 } else {
@@ -442,6 +592,47 @@ window.initEmployeeScheduleCalendar = function (config) {
                 if (formattedInclusiveEnd > dtrDate) {
                     endDateStr = formattedInclusiveEnd;
                 }
+            }
+
+            if (ext.event_kind === 'application') {
+                const appId = ext.application_id;
+                const appIds = ext.application_ids || [appId];
+
+                fetch(updateApplicationDropResizeUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        id: appId,
+                        application_ids: appIds,
+                        employee_id: employeeId,
+                        dtr_date: dtrDate,
+                        end_date: endDateStr,
+                    }),
+                })
+                .then(async r => {
+                    const res = await r.json().catch(() => ({}));
+                    if (r.ok && res.success) {
+                        const msg = endDateStr
+                            ? `Application moved to ${dtrDate} - ${endDateStr}.`
+                            : `Application moved to ${dtrDate}.`;
+                        Toast.fire({ icon: 'success', title: msg });
+                        calendar.refetchEvents();
+                    } else {
+                        info.revert();
+                        Toast.fire({ icon: 'error', title: res.error || 'Could not move application.' });
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    info.revert();
+                    Toast.fire({ icon: 'error', title: 'Network error while moving application.' });
+                });
+                return;
             }
 
             fetch(config.updateDropResizeUrl, {
@@ -514,6 +705,47 @@ window.initEmployeeScheduleCalendar = function (config) {
                 if (formattedInclusiveEnd > dtrDate) {
                     endDateStr = formattedInclusiveEnd;
                 }
+            }
+
+            if (ext.event_kind === 'application') {
+                const appId = ext.application_id;
+                const appIds = ext.application_ids || [appId];
+
+                fetch(updateApplicationDropResizeUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        id: appId,
+                        application_ids: appIds,
+                        employee_id: employeeId,
+                        dtr_date: dtrDate,
+                        end_date: endDateStr,
+                    }),
+                })
+                .then(async r => {
+                    const res = await r.json().catch(() => ({}));
+                    if (r.ok && res.success) {
+                        const msg = endDateStr
+                            ? `Application extended from ${dtrDate} to ${endDateStr}.`
+                            : `Application updated for ${dtrDate}.`;
+                        Toast.fire({ icon: 'success', title: msg });
+                        calendar.refetchEvents();
+                    } else {
+                        info.revert();
+                        Toast.fire({ icon: 'error', title: res.error || 'Could not resize application.' });
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    info.revert();
+                    Toast.fire({ icon: 'error', title: 'Network error.' });
+                });
+                return;
             }
 
             fetch(config.updateDropResizeUrl, {
@@ -590,6 +822,229 @@ window.initEmployeeScheduleCalendar = function (config) {
                         }
                     }
                 }
+            }
+
+            // Branch: Manage Day Application modal
+            if (ext.event_kind === 'application') {
+                const appId = ext.application_id;
+                const appIds = ext.application_ids || [appId];
+                const currentType = ext.application_type || 'official_time';
+                const currentCustom = ext.custom_label || '';
+
+                if (!canEdit) {
+                    Swal.fire({
+                        title: info.event.title,
+                        html: `
+                            <div class="text-left space-y-2 text-sm">
+                                <p><strong>Date Span:</strong> ${startDateStr}${isMultiDay ? ' to ' + endDateStr : ''}</p>
+                                <p><strong>Selected Day:</strong> ${clickedDateStr}</p>
+                                <p><strong>DTR Print Label:</strong> ${escapeHtml(ext.print_label || info.event.title)}</p>
+                            </div>
+                        `,
+                        icon: 'info',
+                        confirmButtonText: 'Close',
+                        confirmButtonColor: '#7c3aed',
+                    });
+                    return;
+                }
+
+                const appTypeOptionsHtml = applicationTypes.map(t => {
+                    const selected = t.key === currentType ? 'selected' : '';
+                    const suffix = t.print_label ? ` — prints "${t.print_label}"` : '';
+                    return `<option value="${t.key}" ${selected}>${escapeHtml(t.label)}${escapeHtml(suffix)}</option>`;
+                }).join('');
+
+                let appDateHtml = '';
+                if (isMultiDay) {
+                    const optionsHtml = dateList.map(d => `<option value="${d}" ${d === clickedDateStr ? 'selected' : ''}>Day ${d.split('-')[2]} (${d})</option>`).join('');
+                    appDateHtml = `
+                        <div style="background-color:#f5f3ff; border:1px solid #ddd6fe; border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:0.82rem; color:#5b21b6;">
+                            <strong>Continuous Span:</strong> ${startDateStr} to ${endDateStr}<br>
+                            Edit or remove a single day, or apply to the entire span.
+                        </div>
+                        <div>
+                            <label style="display:block; font-weight:600; margin-bottom:4px; font-size:0.85rem;">Target Date in Span</label>
+                            <select id="swal-app-date" class="swal2-select" style="width:100%; margin:0; font-size:0.9rem;">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                        <div style="margin-top:10px; padding:8px 10px; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
+                            <span style="display:block; font-weight:600; font-size:0.82rem; margin-bottom:4px; color:#475569;">Action Scope:</span>
+                            <div style="display:flex; flex-direction:column; gap:6px; font-size:0.82rem;">
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                                    <input type="radio" name="swal-app-scope" value="single" checked style="width:16px; height:16px;">
+                                    <span><strong>Selected Day Only</strong></span>
+                                </label>
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                                    <input type="radio" name="swal-app-scope" value="all_span" style="width:16px; height:16px;">
+                                    <span style="color:#7c3aed;"><strong>All Days in Span</strong> (${startDateStr} to ${endDateStr})</span>
+                                </label>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    appDateHtml = `
+                        <div>
+                            <label style="display:block; font-weight:600; margin-bottom:4px;">Date</label>
+                            <input id="swal-app-date" type="date" value="${clickedDateStr}" class="swal2-input" style="width:100%; margin:0;">
+                        </div>
+                    `;
+                }
+
+                let capturedAppDate = clickedDateStr;
+                let capturedAppScope = 'single';
+
+                Swal.fire({
+                    title: 'Manage Day Application',
+                    html: `
+                        <div style="text-align: left; font-size: 0.9rem;" class="space-y-3">
+                            ${appDateHtml}
+                            <div style="margin-top:10px;">
+                                <label style="display:block; font-weight:600; margin-bottom:4px;">Application Type</label>
+                                <select id="swal-app-type" class="swal2-select" style="width:100%; margin:0; font-size:0.9rem;">
+                                    ${appTypeOptionsHtml}
+                                </select>
+                            </div>
+                            <div id="swal-app-custom-wrap" style="display:${currentType === 'custom' ? 'block' : 'none'}; margin-top:10px;">
+                                <label style="display:block; font-weight:600; margin-bottom:4px;">Custom Print Label</label>
+                                <input id="swal-app-custom" type="text" maxlength="60" value="${escapeHtml(currentCustom)}" placeholder="e.g., Maternity Leave, Seminar" class="swal2-input" style="width:100%; margin:0;">
+                            </div>
+                            <div style="margin-top:10px; font-size:0.78rem; color:#64748b;">
+                                Prints on DTR only when no biometric punches exist for this day.
+                            </div>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Save Changes',
+                    denyButtonText: isMultiDay ? 'Remove Selected Day' : 'Remove Application',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#7c3aed',
+                    denyButtonColor: '#ef4444',
+                    cancelButtonColor: '#64748b',
+                    didOpen: () => {
+                        const dateEl = document.getElementById('swal-app-date');
+                        if (dateEl) {
+                            dateEl.addEventListener('change', () => {
+                                capturedAppDate = dateEl.value;
+                            });
+                        }
+                        const typeSel = document.getElementById('swal-app-type');
+                        const customWrap = document.getElementById('swal-app-custom-wrap');
+                        if (typeSel && customWrap) {
+                            typeSel.addEventListener('change', () => {
+                                customWrap.style.display = typeSel.value === 'custom' ? 'block' : 'none';
+                            });
+                        }
+                        document.querySelectorAll('input[name="swal-app-scope"]').forEach(r => {
+                            r.addEventListener('change', () => {
+                                capturedAppScope = r.value;
+                                const denyBtn = Swal.getDenyButton();
+                                if (denyBtn) {
+                                    denyBtn.innerText = r.value === 'all_span' ? 'Remove All in Span' : 'Remove Selected Day';
+                                }
+                            });
+                        });
+                    },
+                    preDeny: () => {
+                        const dateEl = document.getElementById('swal-app-date');
+                        if (dateEl && dateEl.value) capturedAppDate = dateEl.value;
+                        const checked = document.querySelector('input[name="swal-app-scope"]:checked');
+                        if (checked) capturedAppScope = checked.value;
+                        return true;
+                    },
+                    preConfirm: () => {
+                        const date = document.getElementById('swal-app-date')?.value || clickedDateStr;
+                        const appType = document.getElementById('swal-app-type')?.value;
+                        const customLabel = (document.getElementById('swal-app-custom')?.value || '').trim();
+                        const checked = document.querySelector('input[name="swal-app-scope"]:checked');
+                        const scope = checked ? checked.value : 'single';
+
+                        if (!date || !appType) {
+                            Swal.showValidationMessage('Date and Application Type are required.');
+                            return false;
+                        }
+                        if (appType === 'custom' && !customLabel) {
+                            Swal.showValidationMessage('Please enter a custom print label.');
+                            return false;
+                        }
+
+                        return {
+                            dtr_date: date,
+                            application_type: appType,
+                            custom_label: appType === 'custom' ? customLabel : null,
+                            apply_scope: scope,
+                        };
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const data = result.value;
+                        const url = updateApplicationUrl.replace(':id', appId);
+
+                        fetch(url, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify({
+                                employee_id: employeeId,
+                                dtr_date: data.dtr_date,
+                                application_type: data.application_type,
+                                custom_label: data.custom_label,
+                                apply_scope: data.apply_scope,
+                                application_ids: appIds,
+                            }),
+                        })
+                        .then(r => r.json())
+                        .then(res => {
+                            if (res.success) {
+                                Toast.fire({ icon: 'success', title: res.message || 'Day application updated.' });
+                                calendar.refetchEvents();
+                            } else {
+                                Toast.fire({ icon: 'error', title: res.error || 'Failed to update application.' });
+                            }
+                        })
+                        .catch(err => {
+                            console.error(err);
+                            Toast.fire({ icon: 'error', title: 'Network error.' });
+                        });
+                    } else if (result.isDenied) {
+                        const targetDate = capturedAppDate || clickedDateStr || startDateStr;
+                        const safeId = appId || 0;
+                        const delUrl = capturedAppScope === 'all_span'
+                            ? `${destroyApplicationUrl.replace(':id', safeId)}?employee_id=${employeeId}&start=${startDateStr}&end=${endDateStr}`
+                            : `${destroyApplicationUrl.replace(':id', safeId)}?employee_id=${employeeId}&dtr_date=${targetDate}`;
+
+                        fetch(delUrl, {
+                            method: 'DELETE',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        })
+                        .then(r => r.json())
+                        .then(res => {
+                            if (res.success) {
+                                Toast.fire({ icon: 'success', title: res.message || 'Day application removed.' });
+                                calendar.refetchEvents();
+                            } else {
+                                Toast.fire({ icon: 'error', title: res.error || 'Delete failed.' });
+                                calendar.refetchEvents();
+                            }
+                        })
+                        .catch(err => {
+                            console.error(err);
+                            Toast.fire({ icon: 'error', title: 'Failed to remove day application.' });
+                            calendar.refetchEvents();
+                        });
+                    }
+                });
+
+                return;
             }
 
             const isShifting = ext.is_shifting ? '1' : '0';
@@ -861,9 +1316,10 @@ window.initEmployeeScheduleCalendar = function (config) {
             const endDate = formatLocalDate(inclusiveEndDate);
 
             const isMultiDay = endDate > startDate;
+            const dateRangeLabel = isMultiDay ? `${startDate} to ${endDate}` : startDate;
             const promptTitle = isMultiDay 
-                ? `Plot Shift from ${startDate} to ${endDate}` 
-                : `Plot Shift on ${startDate}`;
+                ? `Plot on ${startDate} to ${endDate}` 
+                : `Plot on ${startDate}`;
 
             let presetOptionsHtml = '';
             if (shiftPresets.length > 0) {
@@ -888,6 +1344,11 @@ window.initEmployeeScheduleCalendar = function (config) {
             }
             presetOptionsHtml += `<option value="custom">Custom Hours...</option>`;
 
+            const appTypeOptionsHtml = applicationTypes.map((t, idx) => {
+                const suffix = t.print_label ? ` — prints "${t.print_label}"` : '';
+                return `<option value="${t.key}" ${idx === 0 ? 'selected' : ''}>${escapeHtml(t.label)}${escapeHtml(suffix)}</option>`;
+            }).join('');
+
             const initialFirstIn = (shiftPresets[0]?.first_in || '08:00:00').substring(0, 5);
             const initialSecondOut = (shiftPresets[0]?.second_out || '16:00:00').substring(0, 5);
 
@@ -895,31 +1356,97 @@ window.initEmployeeScheduleCalendar = function (config) {
                 title: promptTitle,
                 html: `
                     <div style="text-align: left; font-size: 0.9rem;" class="space-y-3">
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <label style="font-weight:600;">Shift Preset</label>
-                            <select id="swal-quick-shift" class="swal2-select" style="width:100%; margin:0;">
-                                ${presetOptionsHtml}
-                            </select>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; background:#f1f5f9; border-radius:8px; margin-bottom:12px;">
+                            <button type="button" id="swal-mode-shift" style="padding:7px 10px; border-radius:6px; font-weight:700; font-size:0.82rem; border:none; cursor:pointer; background:#2563eb; color:#ffffff;">
+                                Duty Shift
+                            </button>
+                            <button type="button" id="swal-mode-app" style="padding:7px 10px; border-radius:6px; font-weight:700; font-size:0.82rem; border:none; cursor:pointer; background:transparent; color:#475569;">
+                                Day Application (DTR Print)
+                            </button>
                         </div>
-                        <div id="swal-custom-times" style="display:none; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-                            <div>
-                                <label style="display:block; font-weight:600; margin-bottom:4px;">Time In</label>
-                                <input id="swal-new-in" type="time" value="${initialFirstIn}" class="swal2-input" style="width:100%; margin:0;">
+
+                        <div id="swal-shift-panel">
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-weight:600;">Shift Preset</label>
+                                <select id="swal-quick-shift" class="swal2-select" style="width:100%; margin:0;">
+                                    ${presetOptionsHtml}
+                                </select>
                             </div>
-                            <div>
-                                <label style="display:block; font-weight:600; margin-bottom:4px;">Time Out</label>
-                                <input id="swal-new-out" type="time" value="${initialSecondOut}" class="swal2-input" style="width:100%; margin:0;">
+                            <div id="swal-custom-times" style="display:none; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+                                <div>
+                                    <label style="display:block; font-weight:600; margin-bottom:4px;">Time In</label>
+                                    <input id="swal-new-in" type="time" value="${initialFirstIn}" class="swal2-input" style="width:100%; margin:0;">
+                                </div>
+                                <div>
+                                    <label style="display:block; font-weight:600; margin-bottom:4px;">Time Out</label>
+                                    <input id="swal-new-out" type="time" value="${initialSecondOut}" class="swal2-input" style="width:100%; margin:0;">
+                                </div>
+                            </div>
+                            <div style="margin-top:12px; padding:8px 10px; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
+                                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.85rem; color:#334155;">
+                                    <input id="swal-replace-existing" type="checkbox" checked style="width:16px; height:16px; accent-color:#2563eb;">
+                                    <span><strong>Replace existing shift(s)</strong> on selected date(s)</span>
+                                </label>
                             </div>
                         </div>
-                        <div style="margin-top:12px; padding:8px 10px; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.85rem; color:#334155;">
-                                <input id="swal-replace-existing" type="checkbox" checked style="width:16px; height:16px; accent-color:#2563eb;">
-                                <span><strong>Replace existing shift(s)</strong> on selected date(s)</span>
-                            </label>
+
+                        <div id="swal-app-panel" style="display:none;">
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <label style="font-weight:600;">Application Type</label>
+                                <select id="swal-quick-app" class="swal2-select" style="width:100%; margin:0; font-size:0.9rem;">
+                                    ${appTypeOptionsHtml}
+                                </select>
+                            </div>
+                            <div id="swal-quick-app-custom-wrap" style="display:none; margin-top:10px;">
+                                <label style="display:block; font-weight:600; margin-bottom:4px;">Custom Print Label</label>
+                                <input id="swal-quick-app-custom" type="text" maxlength="60" placeholder="e.g., Maternity Leave, Seminar, Training" class="swal2-input" style="width:100%; margin:0;">
+                            </div>
+                            <div style="margin-top:10px; padding:8px 10px; background-color:#f5f3ff; border:1px solid #ddd6fe; border-radius:6px; font-size:0.8rem; color:#5b21b6;">
+                                <strong>DTR Printing Only:</strong> Prints this label instead of <em>DAY OFF</em> or <em>ABSENT</em> on ${dateRangeLabel} when no biometric punches exist. Your plotted shifts are kept untouched.
+                            </div>
                         </div>
                     </div>
                 `,
                 didOpen: () => {
+                    let activeMode = 'shift';
+                    const shiftBtn = document.getElementById('swal-mode-shift');
+                    const appBtn = document.getElementById('swal-mode-app');
+                    const shiftPanel = document.getElementById('swal-shift-panel');
+                    const appPanel = document.getElementById('swal-app-panel');
+
+                    const setMode = (mode) => {
+                        activeMode = mode;
+                        const confirmBtn = Swal.getConfirmButton();
+                        if (mode === 'shift') {
+                            shiftPanel.style.display = 'block';
+                            appPanel.style.display = 'none';
+                            shiftBtn.style.background = '#2563eb';
+                            shiftBtn.style.color = '#ffffff';
+                            appBtn.style.background = 'transparent';
+                            appBtn.style.color = '#475569';
+                            if (confirmBtn) {
+                                confirmBtn.innerText = 'Plot Shift';
+                                confirmBtn.style.backgroundColor = '#2563eb';
+                            }
+                        } else {
+                            shiftPanel.style.display = 'none';
+                            appPanel.style.display = 'block';
+                            appBtn.style.background = '#7c3aed';
+                            appBtn.style.color = '#ffffff';
+                            shiftBtn.style.background = 'transparent';
+                            shiftBtn.style.color = '#475569';
+                            if (confirmBtn) {
+                                confirmBtn.innerText = 'Mark Application';
+                                confirmBtn.style.backgroundColor = '#7c3aed';
+                            }
+                        }
+                        shiftPanel.dataset.activeMode = activeMode;
+                    };
+
+                    shiftBtn.addEventListener('click', () => setMode('shift'));
+                    appBtn.addEventListener('click', () => setMode('application'));
+                    setMode('shift');
+
                     const sel = document.getElementById('swal-quick-shift');
                     const customDiv = document.getElementById('swal-custom-times');
                     const inInput = document.getElementById('swal-new-in');
@@ -938,6 +1465,12 @@ window.initEmployeeScheduleCalendar = function (config) {
                             }
                         }
                     });
+
+                    const appSel = document.getElementById('swal-quick-app');
+                    const appCustomWrap = document.getElementById('swal-quick-app-custom-wrap');
+                    appSel.addEventListener('change', () => {
+                        appCustomWrap.style.display = appSel.value === 'custom' ? 'block' : 'none';
+                    });
                 },
                 showCancelButton: true,
                 confirmButtonText: 'Plot Shift',
@@ -945,6 +1478,29 @@ window.initEmployeeScheduleCalendar = function (config) {
                 confirmButtonColor: '#2563eb',
                 cancelButtonColor: '#64748b',
                 preConfirm: () => {
+                    const mode = document.getElementById('swal-shift-panel')?.dataset.activeMode || 'shift';
+
+                    if (mode === 'application') {
+                        const appType = document.getElementById('swal-quick-app')?.value;
+                        const customLabel = (document.getElementById('swal-quick-app-custom')?.value || '').trim();
+                        if (!appType) {
+                            Swal.showValidationMessage('Please select an application type.');
+                            return false;
+                        }
+                        if (appType === 'custom' && !customLabel) {
+                            Swal.showValidationMessage('Please enter a custom print label.');
+                            return false;
+                        }
+                        return {
+                            _mode: 'application',
+                            employee_id: employeeId,
+                            dtr_date: startDate,
+                            end_date: isMultiDay ? endDate : null,
+                            application_type: appType,
+                            custom_label: appType === 'custom' ? customLabel : null,
+                        };
+                    }
+
                     const sel = document.getElementById('swal-quick-shift').value;
                     const replaceExisting = document.getElementById('swal-replace-existing')?.checked ?? true;
                     let firstIn = '08:00:00';
@@ -980,6 +1536,7 @@ window.initEmployeeScheduleCalendar = function (config) {
                     }
 
                     return {
+                        _mode: 'shift',
                         employee_id: employeeId,
                         dtr_date: startDate,
                         end_date: isMultiDay ? endDate : null,
@@ -994,7 +1551,10 @@ window.initEmployeeScheduleCalendar = function (config) {
             }).then((result) => {
                 calendar.unselect();
                 if (result.isConfirmed) {
-                    fetch(config.storeUrl, {
+                    const isAppMode = result.value?._mode === 'application';
+                    const targetUrl = isAppMode ? storeApplicationUrl : config.storeUrl;
+
+                    fetch(targetUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -1007,17 +1567,20 @@ window.initEmployeeScheduleCalendar = function (config) {
                     .then(async r => {
                         const res = await r.json().catch(() => ({}));
                         if (r.ok && res.success) {
+                            const okTitle = isAppMode
+                                ? (isMultiDay ? `Application marked from ${startDate} to ${endDate}` : `Application marked for ${startDate}`)
+                                : (isMultiDay ? `Shifts plotted from ${startDate} to ${endDate}` : `Shift plotted for ${startDate}`);
                             Toast.fire({
                                 icon: 'success',
-                                title: isMultiDay ? `Shifts plotted from ${startDate} to ${endDate}` : `Shift plotted for ${startDate}`
+                                title: okTitle
                             });
                             calendar.refetchEvents();
                         } else {
                             Swal.fire({
                                 icon: 'warning',
-                                title: 'Could Not Plot Shift',
-                                text: res.error || res.message || 'Failed to plot shift.',
-                                confirmButtonColor: '#2563eb',
+                                title: isAppMode ? 'Could Not Mark Application' : 'Could Not Plot Shift',
+                                text: res.error || res.message || 'Failed to save.',
+                                confirmButtonColor: isAppMode ? '#7c3aed' : '#2563eb',
                             });
                         }
                     })

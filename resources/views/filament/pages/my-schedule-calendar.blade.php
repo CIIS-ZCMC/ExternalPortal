@@ -171,7 +171,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                        <strong>Important:</strong> Verify that night shifts (spillover hours) and shifting designations match your department assignment. Use the <strong>Clear All</strong> button on the calendar toolbar if you need to clear the current month's view or reset your plotted schedule.
+                        <strong>Important:</strong> Verify that night shifts (spillover hours) and shifting designations match your department assignment. Use the <strong>Day Applications</strong> palette (or click any date) to mark Official Time, OB, Leaves, or custom labels — these appear on your printed DTR instead of <em>DAY OFF</em> or <em>ABSENT</em> whenever no biometric punches exist for that day. Use <strong>Clear All</strong> on the calendar toolbar to reset plotted shifts.
                     </div>
                 </div>
             </div>
@@ -186,58 +186,101 @@
                 </div>
             </div>
 
-            {{-- Column 4: Scratch Shifting Palette Sidebar --}}
+            {{-- Column 4: Tabbed Shift Presets & Day Applications Sidebar --}}
             <div class="zcmc-col-4 space-y-4">
-                <div class="zcmc-calendar-card">
-                    @php
-                        try {
-                            $userShiftPresetsList = \App\Models\ShiftPreset::active()->get();
-                        } catch (\Throwable $e) {
-                            $userShiftPresetsList = collect();
-                        }
-                    @endphp
-                        <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200/80 dark:border-slate-800">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 tracking-tight truncate">
-                                    Shift Presets
-                                </span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60">
-                                    {{ $userShiftPresetsList->count() }}
-                                </span>
-                            </div>
-                        </div>
+                @php
+                    try {
+                        $userShiftPresetsList = \App\Models\ShiftPreset::active()->get();
+                    } catch (\Throwable $e) {
+                        $userShiftPresetsList = collect();
+                    }
+                    $applicationTypesList = \App\Models\ExternalEmployeeApplication::typeList();
+                @endphp
+                <div class="zcmc-calendar-card" x-data="{ paletteTab: 'shifts' }">
+                    {{-- Segmented Tab Switcher --}}
+                    <div class="zcmc-palette-tabs" role="tablist">
+                        <button
+                            type="button"
+                            role="tab"
+                            :aria-selected="paletteTab === 'shifts'"
+                            @click="paletteTab = 'shifts'"
+                            class="zcmc-palette-tab"
+                            :class="paletteTab === 'shifts' ? 'zcmc-palette-tab-active' : ''"
+                        >
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Shifts</span>
+                            <span class="zcmc-palette-count">{{ $userShiftPresetsList->count() }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            :aria-selected="paletteTab === 'applications'"
+                            @click="paletteTab = 'applications'"
+                            class="zcmc-palette-tab"
+                            :class="paletteTab === 'applications' ? 'zcmc-palette-tab-apps-active' : ''"
+                        >
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span>Applications</span>
+                            <span class="zcmc-palette-count">{{ count($applicationTypesList) }}</span>
+                        </button>
+                    </div>
 
-                    {{-- Draggable Presets Palette Container (Same style as calendar events) --}}
-                    <div id="user-shift-palette" class="space-y-1.5">
-                        @forelse ($userShiftPresetsList as $preset)
-                            <div 
-                                class="fc-shift-item zcmc-shift-card"
-                                style="background-color: {{ $preset->color }}; border-color: {{ $preset->border_color ?: $preset->color }};"
-                                data-title="{{ $preset->name }}"
-                                data-duration="{{ sprintf('%02d:00', (int)($preset->total_hours ?: 8)) }}"
-                                data-color="{{ $preset->color }}"
-                                data-border="{{ $preset->border_color ?: $preset->color }}"
-                                data-shifting="{{ $preset->is_shifting ? '1' : '0' }}"
-                                data-first-in="{{ $preset->first_in }}"
-                                data-first-out="{{ $preset->first_out }}"
-                                data-second-in="{{ $preset->second_in }}"
-                                data-second-out="{{ $preset->second_out }}"
-                            >
-                                <span class="truncate">{{ $preset->name }}</span>
-                                @if ($preset->badge_label)
-                                    <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/20 shrink-0 ml-1">{{ $preset->badge_label }}</span>
-                                @endif
-                            </div>
-                        @empty
-                            <div class="text-xs text-slate-400 py-3 text-center">
-                                No presets available.
-                            </div>
-                        @endforelse
+                    {{-- Tab 1: Draggable Shift Presets --}}
+                    <div x-show="paletteTab === 'shifts'">
+                        <div id="user-shift-palette" class="space-y-1.5">
+                            @forelse ($userShiftPresetsList as $preset)
+                                <div 
+                                    class="fc-shift-item zcmc-shift-card"
+                                    style="background-color: {{ $preset->color }}; border-color: {{ $preset->border_color ?: $preset->color }};"
+                                    data-title="{{ $preset->name }}"
+                                    data-duration="{{ sprintf('%02d:00', (int)($preset->total_hours ?: 8)) }}"
+                                    data-color="{{ $preset->color }}"
+                                    data-border="{{ $preset->border_color ?: $preset->color }}"
+                                    data-shifting="{{ $preset->is_shifting ? '1' : '0' }}"
+                                    data-first-in="{{ $preset->first_in }}"
+                                    data-first-out="{{ $preset->first_out }}"
+                                    data-second-in="{{ $preset->second_in }}"
+                                    data-second-out="{{ $preset->second_out }}"
+                                >
+                                    <span class="truncate">{{ $preset->name }}</span>
+                                    @if ($preset->badge_label)
+                                        <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/20 shrink-0 ml-1">{{ $preset->badge_label }}</span>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="text-xs text-slate-400 py-3 text-center">
+                                    No presets available.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    {{-- Tab 2: Draggable Day Applications (DTR Print Only) --}}
+                    <div x-show="paletteTab === 'applications'" x-cloak>
+                        <div class="zcmc-palette-hint">
+                            <strong>DTR Print Only:</strong> Displays on your DTR when a day has <strong>no schedule</strong> (even with logs) or has a <strong>schedule with no logs</strong> (instead of <em>ABSENT</em>).
+                        </div>
+                        <div id="user-application-palette" class="space-y-1.5">
+                            @foreach ($applicationTypesList as $appType)
+                                <div
+                                    class="fc-app-item zcmc-shift-card zcmc-app-card"
+                                    style="background-color: {{ $appType['color'] }}; border-color: {{ $appType['border_color'] }};"
+                                    data-event-kind="application"
+                                    data-app-type="{{ $appType['key'] }}"
+                                    data-title="{{ $appType['label'] }}"
+                                    data-badge="{{ $appType['badge'] }}"
+                                    data-color="{{ $appType['color'] }}"
+                                    data-border="{{ $appType['border_color'] }}"
+                                >
+                                    <span class="truncate">{{ $appType['label'] }}</span>
+                                    <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/25 shrink-0 ml-1">{{ $appType['badge'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
             </div>
@@ -258,15 +301,21 @@
                         window.calendarInstance_user_calendar = window.initEmployeeScheduleCalendar({
                             elementId: 'user-calendar',
                             externalPaletteId: 'user-shift-palette',
+                            applicationPaletteId: 'user-application-palette',
                             employeeId: employeeId,
                             canEdit: true,
                             shiftPresets: @json($userShiftPresetsList),
+                            applicationTypes: @json($applicationTypesList),
                             eventsUrl: '{{ route("portal.schedules.events") }}',
                             storeUrl: '{{ route("portal.schedules.store") }}',
                             updateDropResizeUrl: '{{ route("portal.schedules.updateDropResize") }}',
                             updateUrl: '{{ route("portal.schedules.update", ":id") }}',
                             destroyUrl: '{{ route("portal.schedules.destroy", ":id") }}',
                             clearAllUrl: '{{ route("portal.schedules.clearAll") }}',
+                            storeApplicationUrl: '{{ route("portal.schedules.applications.store") }}',
+                            updateApplicationDropResizeUrl: '{{ route("portal.schedules.applications.updateDropResize") }}',
+                            updateApplicationUrl: '{{ route("portal.schedules.applications.update", ":id") }}',
+                            destroyApplicationUrl: '{{ route("portal.schedules.applications.destroy", ":id") }}',
                             csrfToken: '{{ csrf_token() }}',
                         });
                     } else {

@@ -807,6 +807,22 @@ body > .fc-shift-item {
     transform: scale(0.98) !important;
 }
 
+/* Day Application Palette Chips & Calendar Pills (DTR Print Marks) */
+.fc-app-item {
+    touch-action: none !important;
+}
+
+.zcmc-app-card {
+    border-style: dashed !important;
+    border-width: 1.5px !important;
+}
+
+.fc-event-application {
+    border-style: dashed !important;
+    border-width: 1.5px !important;
+    box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.55) !important;
+}
+
 /* Morning Shift Card (Sky / Cyan Blue) */
 .zcmc-shift-morning {
     background: #0284c7 !important;
@@ -976,6 +992,107 @@ body > .fc-shift-item {
     background-color: #0f172a !important;
     color: #60a5fa !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Sidebar Palette Segmented Tabs (Shifts | Applications) */
+.zcmc-palette-tabs {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.25rem !important;
+    padding: 0.25rem !important;
+    margin-bottom: 0.75rem !important;
+    border-radius: 0.65rem !important;
+    background-color: #f1f5f9 !important;
+    border: 1px solid #e2e8f0 !important;
+    user-select: none !important;
+}
+
+.dark .zcmc-palette-tabs {
+    background-color: rgba(15, 23, 42, 0.75) !important;
+    border-color: #334155 !important;
+}
+
+.zcmc-palette-tab {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.35rem !important;
+    padding: 0.45rem 0.5rem !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+    border-radius: 0.45rem !important;
+    color: #64748b !important;
+    background: transparent !important;
+    border: none !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+}
+
+.zcmc-palette-tab:hover {
+    color: #0f172a !important;
+}
+
+.dark .zcmc-palette-tab {
+    color: #94a3b8 !important;
+}
+
+.dark .zcmc-palette-tab:hover {
+    color: #f8fafc !important;
+}
+
+.zcmc-palette-tab-active {
+    background-color: #ffffff !important;
+    color: #059669 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+}
+
+.dark .zcmc-palette-tab-active {
+    background-color: #1e293b !important;
+    color: #34d399 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+.zcmc-palette-tab-apps-active {
+    background-color: #ffffff !important;
+    color: #7c3aed !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+}
+
+.dark .zcmc-palette-tab-apps-active {
+    background-color: #1e293b !important;
+    color: #c4b5fd !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+.zcmc-palette-count {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0.1rem 0.35rem !important;
+    border-radius: 9999px !important;
+    font-size: 0.65rem !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    font-weight: 700 !important;
+    background-color: rgba(100, 116, 139, 0.15) !important;
+    color: inherit !important;
+}
+
+.zcmc-palette-hint {
+    font-size: 0.72rem !important;
+    line-height: 1.4 !important;
+    padding: 0.5rem 0.65rem !important;
+    margin-bottom: 0.65rem !important;
+    border-radius: 0.5rem !important;
+    background-color: #f5f3ff !important;
+    border: 1px dashed #c4b5fd !important;
+    color: #5b21b6 !important;
+}
+
+.dark .zcmc-palette-hint {
+    background-color: rgba(91, 33, 182, 0.18) !important;
+    border-color: rgba(167, 139, 250, 0.45) !important;
+    color: #ddd6fe !important;
 }
 
 /* --------------------------------------------------------------------------

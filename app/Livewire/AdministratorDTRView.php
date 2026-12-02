@@ -185,7 +185,7 @@ class AdministratorDTRView extends TableWidget
             try {
                 $apiUrl = config('app.dtr_api_url');
                 if (!empty($apiUrl)) {
-                    $url = "{$apiUrl}/api/dtr/json/{$this->biometric_id}/{$this->year}/{$this->month}?token=" . DtrToken::generate();
+                    $url = "{$apiUrl}/api/dtr/json/{$this->biometric_id}/{$this->year}/{$this->month}?refresh=1&token=" . DtrToken::generate();
                     $response = Http::timeout(10)->connectTimeout(6)->retry(2, 200)->get($url);
 
                     if ($response->successful()) {

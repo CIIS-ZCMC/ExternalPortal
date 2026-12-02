@@ -80,7 +80,7 @@
                     </div>
                 </div>
 
-                {{-- Column 4: Scratch Shifting Palette Sidebar --}}
+                {{-- Column 4: Tabbed Shift Presets & Day Applications Sidebar --}}
                 @php
                     $isSuperAdmin = auth('administrator')->user()?->role === 1;
                     try {
@@ -88,63 +88,110 @@
                     } catch (\Throwable $e) {
                         $shiftPresetsList = collect();
                     }
+                    $adminApplicationTypesList = \App\Models\ExternalEmployeeApplication::typeList();
                 @endphp
                 <div class="zcmc-col-4 space-y-4">
-                    <div class="zcmc-calendar-card">
-                        <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200/80 dark:border-slate-800">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <svg class="w-3.5 h-3.5 text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="zcmc-calendar-card" x-data="{ paletteTab: 'shifts' }">
+                        {{-- Segmented Tab Switcher --}}
+                        <div class="zcmc-palette-tabs" role="tablist">
+                            <button
+                                type="button"
+                                role="tab"
+                                :aria-selected="paletteTab === 'shifts'"
+                                @click="paletteTab = 'shifts'"
+                                class="zcmc-palette-tab"
+                                :class="paletteTab === 'shifts' ? 'zcmc-palette-tab-active' : ''"
+                            >
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 tracking-tight truncate">
-                                    Shift Presets
-                                </span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/70 dark:border-blue-900/60">
-                                    {{ $shiftPresetsList->count() }}
-                                </span>
-                                @if ($isSuperAdmin)
+                                <span>Shifts</span>
+                                <span class="zcmc-palette-count">{{ $shiftPresetsList->count() }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                :aria-selected="paletteTab === 'applications'"
+                                @click="paletteTab = 'applications'"
+                                class="zcmc-palette-tab"
+                                :class="paletteTab === 'applications' ? 'zcmc-palette-tab-apps-active' : ''"
+                            >
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <span>Applications</span>
+                                <span class="zcmc-palette-count">{{ count($adminApplicationTypesList) }}</span>
+                            </button>
+                        </div>
+
+                        {{-- Tab 1: Draggable Shift Presets --}}
+                        <div x-show="paletteTab === 'shifts'">
+                            @if ($isSuperAdmin)
+                                <div class="flex justify-end mb-2">
                                     <a 
                                         href="{{ route('filament.administratorPanel.resources.shift-presets.index') }}" 
                                         title="Manage Presets"
-                                        class="inline-flex items-center justify-center w-5 h-5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-blue-500 transition-colors"
                                     >
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                         </svg>
+                                        Manage Presets
                                     </a>
-                                @endif
+                                </div>
+                            @endif
+
+                            <div id="external-shift-palette" class="space-y-1.5">
+                                @forelse ($shiftPresetsList as $preset)
+                                    <div 
+                                        class="fc-shift-item zcmc-shift-card"
+                                        style="background-color: {{ $preset->color }}; border-color: {{ $preset->border_color ?: $preset->color }};"
+                                        data-title="{{ $preset->name }}"
+                                        data-duration="{{ sprintf('%02d:00', (int)($preset->total_hours ?: 8)) }}"
+                                        data-color="{{ $preset->color }}"
+                                        data-border="{{ $preset->border_color ?: $preset->color }}"
+                                        data-shifting="{{ $preset->is_shifting ? '1' : '0' }}"
+                                        data-first-in="{{ $preset->first_in }}"
+                                        data-first-out="{{ $preset->first_out }}"
+                                        data-second-in="{{ $preset->second_in }}"
+                                        data-second-out="{{ $preset->second_out }}"
+                                    >
+                                        <span class="truncate">{{ $preset->name }}</span>
+                                        @if ($preset->badge_label)
+                                            <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/20 shrink-0 ml-1">{{ $preset->badge_label }}</span>
+                                        @endif
+                                    </div>
+                                @empty
+                                    <div class="text-xs text-slate-400 py-3 text-center">
+                                        No presets available.
+                                    </div>
+                                @endforelse
                             </div>
                         </div>
 
-                        {{-- Draggable Presets Palette Container (Dynamic from ShiftPreset model) --}}
-                        <div id="external-shift-palette" class="space-y-1.5">
-                            @forelse ($shiftPresetsList as $preset)
-                                <div 
-                                    class="fc-shift-item zcmc-shift-card"
-                                    style="background-color: {{ $preset->color }}; border-color: {{ $preset->border_color ?: $preset->color }};"
-                                    data-title="{{ $preset->name }}"
-                                    data-duration="{{ sprintf('%02d:00', (int)($preset->total_hours ?: 8)) }}"
-                                    data-color="{{ $preset->color }}"
-                                    data-border="{{ $preset->border_color ?: $preset->color }}"
-                                    data-shifting="{{ $preset->is_shifting ? '1' : '0' }}"
-                                    data-first-in="{{ $preset->first_in }}"
-                                    data-first-out="{{ $preset->first_out }}"
-                                    data-second-in="{{ $preset->second_in }}"
-                                    data-second-out="{{ $preset->second_out }}"
-                                >
-                                    <span class="truncate">{{ $preset->name }}</span>
-                                    @if ($preset->badge_label)
-                                        <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/20 shrink-0 ml-1">{{ $preset->badge_label }}</span>
-                                    @endif
-                                </div>
-                            @empty
-                                <div class="text-xs text-slate-400 py-3 text-center">
-                                    No presets available.
-                                </div>
-                            @endforelse
+                        {{-- Tab 2: Draggable Day Applications (DTR Print Only) --}}
+                        <div x-show="paletteTab === 'applications'" x-cloak>
+                            <div class="zcmc-palette-hint">
+                                <strong>DTR Print Only:</strong> Displays on DTR when a day has <strong>no schedule</strong> (even with logs) or has a <strong>schedule with no logs</strong> (instead of <em>ABSENT</em>).
+                            </div>
+                            <div id="external-application-palette" class="space-y-1.5">
+                                @foreach ($adminApplicationTypesList as $appType)
+                                    <div
+                                        class="fc-app-item zcmc-shift-card zcmc-app-card"
+                                        style="background-color: {{ $appType['color'] }}; border-color: {{ $appType['border_color'] }};"
+                                        data-event-kind="application"
+                                        data-app-type="{{ $appType['key'] }}"
+                                        data-title="{{ $appType['label'] }}"
+                                        data-badge="{{ $appType['badge'] }}"
+                                        data-color="{{ $appType['color'] }}"
+                                        data-border="{{ $appType['border_color'] }}"
+                                    >
+                                        <span class="truncate">{{ $appType['label'] }}</span>
+                                        <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-black/25 shrink-0 ml-1">{{ $appType['badge'] }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -169,15 +216,21 @@
                             window.calendarInstance_admin = window.initEmployeeScheduleCalendar({
                                 elementId: 'admin-schedule-calendar',
                                 externalPaletteId: 'external-shift-palette',
+                                applicationPaletteId: 'external-application-palette',
                                 employeeId: employeeId,
                                 canEdit: true,
                                 shiftPresets: @json($shiftPresetsList),
+                                applicationTypes: @json($adminApplicationTypesList),
                                 eventsUrl: '{{ route("portal.schedules.events") }}',
                                 storeUrl: '{{ route("portal.schedules.store") }}',
                                 updateDropResizeUrl: '{{ route("portal.schedules.updateDropResize") }}',
                                 updateUrl: '{{ route("portal.schedules.update", ":id") }}',
                                 destroyUrl: '{{ route("portal.schedules.destroy", ":id") }}',
                                 clearAllUrl: '{{ route("portal.schedules.clearAll") }}',
+                                storeApplicationUrl: '{{ route("portal.schedules.applications.store") }}',
+                                updateApplicationDropResizeUrl: '{{ route("portal.schedules.applications.updateDropResize") }}',
+                                updateApplicationUrl: '{{ route("portal.schedules.applications.update", ":id") }}',
+                                destroyApplicationUrl: '{{ route("portal.schedules.applications.destroy", ":id") }}',
                                 csrfToken: '{{ csrf_token() }}',
                             });
                             initialized = true;

@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Administrator;
+use App\Models\ExternalEmployeeApplication;
 use App\Models\ExternalEmployees;
 use App\Models\ExternalEmployeeSchedule;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class ScheduleCalendarController extends Controller
 {
@@ -191,6 +195,7 @@ class ScheduleCalendarController extends Controller
                 'borderColor' => $borderColor,
                 'textColor' => '#ffffff',
                 'extendedProps' => [
+                    'event_kind' => 'shift',
                     'schedule_id' => $group['schedule_id'],
                     'schedule_ids' => $group['schedule_ids'],
                     'dtr_date' => $startStr,
@@ -205,7 +210,88 @@ class ScheduleCalendarController extends Controller
             ];
         });
 
-        return response()->json($events);
+        // Append Day Application marks (for DTR printing) grouped across consecutive identical days
+        $applicationEvents = collect();
+        if (Schema::connection('external_employees')->hasTable('external_employee_applications')) {
+            $appQuery = ExternalEmployeeApplication::where('external_employee_id', $employee->id);
+            if ($start) {
+                $appQuery->where('dtr_date', '>=', Carbon::parse($start)->toDateString());
+            }
+            if ($end) {
+                $appQuery->where('dtr_date', '<=', Carbon::parse($end)->toDateString());
+            }
+
+            $applications = $appQuery->orderBy('dtr_date', 'asc')->get();
+
+            $activeAppGroups = [];
+            $completedAppGroups = [];
+
+            foreach ($applications as $app) {
+                $dtrDate = Carbon::parse($app->dtr_date);
+                $normalizedCustom = $app->application_type === 'custom' ? trim((string) $app->custom_label) : '';
+                $appKey = $app->application_type . '::' . $normalizedCustom;
+
+                if (
+                    isset($activeAppGroups[$appKey]) &&
+                    $activeAppGroups[$appKey]['last_date']->copy()->addDay()->toDateString() === $dtrDate->toDateString()
+                ) {
+                    $activeAppGroups[$appKey]['last_date'] = $dtrDate;
+                    $activeAppGroups[$appKey]['application_ids'][] = $app->id;
+                } else {
+                    if (isset($activeAppGroups[$appKey])) {
+                        $completedAppGroups[] = $activeAppGroups[$appKey];
+                        unset($activeAppGroups[$appKey]);
+                    }
+
+                    $activeAppGroups[$appKey] = [
+                        'application_id' => $app->id,
+                        'application_ids' => [$app->id],
+                        'start_date' => $dtrDate,
+                        'last_date' => $dtrDate,
+                        'application_type' => $app->application_type,
+                        'custom_label' => $app->custom_label,
+                        'calendar_label' => $app->calendar_label,
+                        'print_label' => $app->print_label,
+                    ];
+                }
+            }
+
+            foreach ($activeAppGroups as $g) {
+                $completedAppGroups[] = $g;
+            }
+
+            $applicationEvents = collect($completedAppGroups)->map(function ($group) {
+                $meta = ExternalEmployeeApplication::getMeta($group['application_type']);
+                $startStr = $group['start_date']->toDateString();
+                $endStr = $group['last_date']->copy()->addDay()->toDateString();
+                $inclusiveEndStr = $group['last_date']->toDateString();
+
+                return [
+                    'id' => 'app_' . $group['application_id'],
+                    'title' => $group['calendar_label'],
+                    'start' => $startStr,
+                    'end' => $endStr,
+                    'allDay' => true,
+                    'backgroundColor' => $meta['color'],
+                    'borderColor' => $meta['border_color'],
+                    'textColor' => '#ffffff',
+                    'classNames' => ['fc-event-application'],
+                    'extendedProps' => [
+                        'event_kind' => 'application',
+                        'application_id' => $group['application_id'],
+                        'application_ids' => $group['application_ids'],
+                        'application_type' => $group['application_type'],
+                        'custom_label' => $group['custom_label'],
+                        'badge' => $meta['badge'],
+                        'print_label' => $group['print_label'],
+                        'dtr_date' => $startStr,
+                        'end_date' => $inclusiveEndStr,
+                    ],
+                ];
+            });
+        }
+
+        return response()->json($events->concat($applicationEvents)->values());
     }
 
     /**
@@ -359,6 +445,8 @@ class ScheduleCalendarController extends Controller
             );
             $curr->addDay();
         }
+
+        $this->invalidateDtrCache($employee, $startDate, $endDate);
 
         return response()->json([
             'success' => true,
@@ -578,6 +666,7 @@ class ScheduleCalendarController extends Controller
 
         $start = $request->input('start');
         $end = $request->input('end');
+        $includeApplications = $request->boolean('include_applications', false);
 
         $query = ExternalEmployeeSchedule::where('external_employee_id', $employee->id);
 
@@ -589,15 +678,349 @@ class ScheduleCalendarController extends Controller
         }
 
         $deletedCount = $query->delete();
+        $deletedAppCount = 0;
 
-        $message = ($start && $end)
-            ? "Cleared {$deletedCount} scheduled day(s) for the visible period."
-            : "All {$deletedCount} duty schedule(s) cleared successfully.";
+        if ($includeApplications && Schema::connection('external_employees')->hasTable('external_employee_applications')) {
+            $appQuery = ExternalEmployeeApplication::where('external_employee_id', $employee->id);
+            if ($start) {
+                $appQuery->where('dtr_date', '>=', Carbon::parse($start)->toDateString());
+            }
+            if ($end) {
+                $appQuery->where('dtr_date', '<=', Carbon::parse($end)->toDateString());
+            }
+            $deletedAppCount = $appQuery->delete();
+        }
+
+        if ($start && $end) {
+            $this->invalidateDtrCache($employee, Carbon::parse($start), Carbon::parse($end));
+        } else {
+            $this->invalidateDtrCache($employee, now()->subMonths(6), now()->addMonths(6));
+        }
+
+        if ($includeApplications) {
+            $message = ($start && $end)
+                ? "Cleared {$deletedCount} shift(s) and {$deletedAppCount} day application(s) for the visible period."
+                : "Cleared {$deletedCount} shift(s) and {$deletedAppCount} day application(s).";
+        } else {
+            $message = ($start && $end)
+                ? "Cleared {$deletedCount} scheduled day(s) for the visible period."
+                : "All {$deletedCount} duty schedule(s) cleared successfully.";
+        }
 
         return response()->json([
             'success' => true,
             'message' => $message,
             'count' => $deletedCount,
+            'applications_count' => $deletedAppCount,
         ]);
+    }
+
+    /**
+     * Invalidate ExternalPortal's cached DTR records for all months overlapping [start, end].
+     */
+    protected function invalidateDtrCache(ExternalEmployees $employee, Carbon $start, Carbon $end): void
+    {
+        if (empty($employee->biometric_id)) {
+            return;
+        }
+
+        $cursor = $start->copy()->startOfMonth();
+        $limit = $end->copy()->startOfMonth();
+
+        while ($cursor->lessThanOrEqualTo($limit)) {
+            Cache::forget("dtr_records_{$employee->biometric_id}_{$cursor->year}_{$cursor->month}");
+            $cursor->addMonth();
+        }
+    }
+
+    /**
+     * Store or overwrite a Day Application mark across a single date or date range.
+     */
+    public function storeApplication(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'employee_id' => 'required|integer',
+            'dtr_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:dtr_date',
+            'application_type' => ['required', 'string', Rule::in(ExternalEmployeeApplication::validKeys())],
+            'custom_label' => 'nullable|string|max:60',
+        ]);
+
+        $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
+        if (!$employee) {
+            return response()->json(['error' => 'Unauthorized or Employee Not Found'], 403);
+        }
+
+        $customLabel = null;
+        if ($validated['application_type'] === 'custom') {
+            $customLabel = trim(strip_tags((string) ($validated['custom_label'] ?? '')));
+            if ($customLabel === '') {
+                return response()->json(['error' => 'Please enter a custom application label.'], 422);
+            }
+        }
+
+        $startDate = Carbon::parse($validated['dtr_date']);
+        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+
+        $curr = $startDate->copy();
+        while ($curr->lessThanOrEqualTo($endDate)) {
+            ExternalEmployeeApplication::updateOrCreate(
+                [
+                    'external_employee_id' => $employee->id,
+                    'dtr_date' => $curr->toDateString(),
+                ],
+                [
+                    'application_type' => $validated['application_type'],
+                    'custom_label' => $customLabel,
+                ]
+            );
+            $curr->addDay();
+        }
+
+        $this->invalidateDtrCache($employee, $startDate, $endDate);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Day application marked successfully.',
+        ]);
+    }
+
+    /**
+     * Move or resize an existing Day Application mark (single day or multi-day span).
+     */
+    public function updateApplicationDropResize(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'id' => 'required|integer',
+            'application_ids' => 'nullable|array',
+            'application_ids.*' => 'integer',
+            'employee_id' => 'required|integer',
+            'dtr_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:dtr_date',
+        ]);
+
+        $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
+        if (!$employee) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $application = ExternalEmployeeApplication::where('id', $validated['id'])
+            ->where('external_employee_id', $employee->id)
+            ->first();
+
+        if (!$application) {
+            return response()->json(['error' => 'Application mark not found'], 404);
+        }
+
+        $idsToReplace = !empty($validated['application_ids']) ? $validated['application_ids'] : [$application->id];
+        $existingDates = ExternalEmployeeApplication::whereIn('id', $idsToReplace)
+            ->where('external_employee_id', $employee->id)
+            ->pluck('dtr_date');
+
+        $appType = $application->application_type;
+        $customLabel = $application->custom_label;
+
+        $startDate = Carbon::parse($validated['dtr_date']);
+        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+
+        // Remove previous span rows
+        ExternalEmployeeApplication::whereIn('id', $idsToReplace)
+            ->where('external_employee_id', $employee->id)
+            ->delete();
+
+        // Write destination dates (overwriting any existing application mark on those dates)
+        $curr = $startDate->copy();
+        while ($curr->lessThanOrEqualTo($endDate)) {
+            ExternalEmployeeApplication::updateOrCreate(
+                [
+                    'external_employee_id' => $employee->id,
+                    'dtr_date' => $curr->toDateString(),
+                ],
+                [
+                    'application_type' => $appType,
+                    'custom_label' => $customLabel,
+                ]
+            );
+            $curr->addDay();
+        }
+
+        // Invalidate cache for both previous dates and new dates
+        if ($existingDates->isNotEmpty()) {
+            $this->invalidateDtrCache($employee, Carbon::parse($existingDates->min()), Carbon::parse($existingDates->max()));
+        }
+        $this->invalidateDtrCache($employee, $startDate, $endDate);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Day application updated successfully.',
+        ]);
+    }
+
+    /**
+     * Update an existing Day Application mark (single date or entire span).
+     */
+    public function updateApplication(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'employee_id' => 'required|integer',
+            'dtr_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:dtr_date',
+            'apply_scope' => 'nullable|in:single,all_span',
+            'application_ids' => 'nullable|array',
+            'application_ids.*' => 'integer',
+            'application_type' => ['required', 'string', Rule::in(ExternalEmployeeApplication::validKeys())],
+            'custom_label' => 'nullable|string|max:60',
+        ]);
+
+        $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
+        if (!$employee) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $customLabel = null;
+        if ($validated['application_type'] === 'custom') {
+            $customLabel = trim(strip_tags((string) ($validated['custom_label'] ?? '')));
+            if ($customLabel === '') {
+                return response()->json(['error' => 'Please enter a custom application label.'], 422);
+            }
+        }
+
+        $applyScope = $validated['apply_scope'] ?? 'single';
+
+        if ($applyScope === 'all_span' && !empty($validated['application_ids'])) {
+            $rows = ExternalEmployeeApplication::whereIn('id', $validated['application_ids'])
+                ->where('external_employee_id', $employee->id)
+                ->get();
+
+            if ($rows->isEmpty()) {
+                return response()->json(['error' => 'Application mark not found'], 404);
+            }
+
+            ExternalEmployeeApplication::whereIn('id', $rows->pluck('id'))
+                ->update([
+                    'application_type' => $validated['application_type'],
+                    'custom_label' => $customLabel,
+                ]);
+
+            $this->invalidateDtrCache(
+                $employee,
+                Carbon::parse($rows->min('dtr_date')),
+                Carbon::parse($rows->max('dtr_date'))
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Day application span updated.',
+            ]);
+        }
+
+        $targetDate = Carbon::parse($validated['dtr_date']);
+
+        // Update by specific target date if part of a multi-day span, otherwise update record $id
+        $application = ExternalEmployeeApplication::where('external_employee_id', $employee->id)
+            ->where('dtr_date', $targetDate->toDateString())
+            ->first();
+
+        if (!$application) {
+            $application = ExternalEmployeeApplication::where('id', $id)
+                ->where('external_employee_id', $employee->id)
+                ->first();
+        }
+
+        if (!$application) {
+            return response()->json(['error' => 'Application mark not found'], 404);
+        }
+
+        $oldDate = Carbon::parse($application->dtr_date);
+
+        // If the date changed to a date that already has another application mark, remove the conflicting duplicate first
+        if ($oldDate->toDateString() !== $targetDate->toDateString()) {
+            ExternalEmployeeApplication::where('external_employee_id', $employee->id)
+                ->where('dtr_date', $targetDate->toDateString())
+                ->where('id', '!=', $application->id)
+                ->delete();
+        }
+
+        $application->update([
+            'dtr_date' => $targetDate->toDateString(),
+            'application_type' => $validated['application_type'],
+            'custom_label' => $customLabel,
+        ]);
+
+        $this->invalidateDtrCache($employee, $oldDate, $oldDate);
+        $this->invalidateDtrCache($employee, $targetDate, $targetDate);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Day application saved.',
+            'application' => $application,
+        ]);
+    }
+
+    /**
+     * Delete a Day Application mark (single date or entire multi-day span).
+     */
+    public function destroyApplication(Request $request, ?int $id = null): JsonResponse
+    {
+        $employeeId = $request->query('employee_id') ?? $request->input('employee_id');
+        $employee = $this->getAuthorizedEmployee($employeeId ? (int) $employeeId : null);
+
+        if (!$employee) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $start = $request->query('start') ?? $request->input('start');
+        $end = $request->query('end') ?? $request->input('end');
+
+        if ($start && $end) {
+            $startDate = Carbon::parse($start);
+            $endDate = Carbon::parse($end);
+
+            ExternalEmployeeApplication::where('external_employee_id', $employee->id)
+                ->whereBetween('dtr_date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->delete();
+
+            $this->invalidateDtrCache($employee, $startDate, $endDate);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Day applications from {$startDate->toDateString()} to {$endDate->toDateString()} removed.",
+            ]);
+        }
+
+        $targetDate = $request->query('dtr_date') ?? $request->input('dtr_date');
+
+        if ($targetDate) {
+            $dateObj = Carbon::parse($targetDate);
+            ExternalEmployeeApplication::where('external_employee_id', $employee->id)
+                ->where('dtr_date', $dateObj->toDateString())
+                ->delete();
+
+            $this->invalidateDtrCache($employee, $dateObj, $dateObj);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Day application on {$dateObj->toDateString()} removed.",
+            ]);
+        }
+
+        if ($id) {
+            $application = ExternalEmployeeApplication::where('id', $id)
+                ->where('external_employee_id', $employee->id)
+                ->first();
+
+            if ($application) {
+                $dateObj = Carbon::parse($application->dtr_date);
+                $application->delete();
+                $this->invalidateDtrCache($employee, $dateObj, $dateObj);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Day application removed successfully.',
+                ]);
+            }
+        }
+
+        return response()->json(['error' => 'Application mark not found'], 404);
     }
 }

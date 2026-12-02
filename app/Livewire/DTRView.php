@@ -193,7 +193,7 @@ class DTRView extends TableWidget
                 $apiUrl = config('app.dtr_api_url');
                 if (!empty($apiUrl)) {
                     $response = Http::timeout(10)->connectTimeout(6)->retry(2, 200)->get(
-                        "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?token=" . DtrToken::generate()
+                        "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?refresh=1&token=" . DtrToken::generate()
                     );
 
                     if ($response->successful()) {

@@ -79,8 +79,8 @@ Route::get('/dtr/download/{token}', function ($token) {
     }
 
     try {
-        $url = config('app.dtr_api_url') . "/api/dtr/download/{$biometric_id}/{$year}/{$month}?token=" . \App\Helpers\DtrToken::generate();
-        $response = Http::timeout(6)->connectTimeout(3)->get($url);
+        $url = config('app.dtr_api_url') . "/api/dtr/download/{$biometric_id}/{$year}/{$month}?refresh=1&token=" . \App\Helpers\DtrToken::generate();
+        $response = Http::timeout(10)->connectTimeout(4)->get($url);
 
         if (!$response->successful()) {
             abort(404, 'DTR report not found on the attendance server.');
@@ -118,4 +118,9 @@ Route::controller(\App\Http\Controllers\ScheduleCalendarController::class)->pref
     Route::put('/update/{id}', 'update')->name('update');
     Route::delete('/destroy/{id?}', 'destroy')->name('destroy');
     Route::post('/clear-all', 'clearAll')->name('clearAll');
+
+    Route::post('/applications/store', 'storeApplication')->name('applications.store');
+    Route::post('/applications/update-drop-resize', 'updateApplicationDropResize')->name('applications.updateDropResize');
+    Route::put('/applications/update/{id}', 'updateApplication')->name('applications.update');
+    Route::delete('/applications/destroy/{id?}', 'destroyApplication')->name('applications.destroy');
 });
