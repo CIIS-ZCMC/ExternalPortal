@@ -143,70 +143,93 @@ window.initEmployeeScheduleCalendar = function (config) {
         }
     });
 
-    // Initialize external draggable elements if available
-    const externalContainerEl = document.getElementById(config.externalPaletteId);
-    if (externalContainerEl && canEdit) {
-        externalContainerEl.addEventListener('pointerdown', function (e) {
-            const shiftItem = e.target.closest('.fc-shift-item');
-            if (shiftItem) {
-                isDraggingItem = true;
-            }
-        });
+    // Initialize external draggable elements (Shifts + Day Applications)
+    const externalContainerEl = config.externalPaletteId ? document.getElementById(config.externalPaletteId) : null;
+    const appPaletteEl = config.applicationPaletteId ? document.getElementById(config.applicationPaletteId) : null;
 
-        calendarEl._fcDraggableInstance = new Draggable(externalContainerEl, {
-            itemSelector: '.fc-shift-item',
-            appendTo: document.body,
-            minDistance: 0,
-            eventData: function (eventEl) {
-                return {
-                    title: eventEl.getAttribute('data-title') || 'Shift',
-                    duration: eventEl.getAttribute('data-duration') || '08:00',
-                    backgroundColor: eventEl.getAttribute('data-color') || '#0ea5e9',
-                    borderColor: eventEl.getAttribute('data-border') || '#0284c7',
-                    textColor: '#ffffff',
-                    extendedProps: {
-                        event_kind: 'shift',
-                        is_shifting: eventEl.getAttribute('data-shifting') === '1',
-                        first_in: eventEl.getAttribute('data-first-in') || '08:00:00',
-                        first_out: eventEl.getAttribute('data-first-out') || null,
-                        second_in: eventEl.getAttribute('data-second-in') || null,
-                        second_out: eventEl.getAttribute('data-second-out') || '16:00:00',
-                    }
-                };
+    function buildExternalEventData(eventEl) {
+        if (eventEl.classList.contains('fc-app-item') || eventEl.getAttribute('data-event-kind') === 'application') {
+            return {
+                title: eventEl.getAttribute('data-title') || 'Application',
+                allDay: true,
+                backgroundColor: eventEl.getAttribute('data-color') || '#7c3aed',
+                borderColor: eventEl.getAttribute('data-border') || '#6d28d9',
+                textColor: '#ffffff',
+                classNames: ['fc-event-application'],
+                extendedProps: {
+                    event_kind: 'application',
+                    application_type: eventEl.getAttribute('data-app-type') || 'official_time',
+                    badge: eventEl.getAttribute('data-badge') || 'APP',
+                }
+            };
+        }
+
+        return {
+            title: eventEl.getAttribute('data-title') || 'Shift',
+            duration: eventEl.getAttribute('data-duration') || '08:00',
+            backgroundColor: eventEl.getAttribute('data-color') || '#0ea5e9',
+            borderColor: eventEl.getAttribute('data-border') || '#0284c7',
+            textColor: '#ffffff',
+            extendedProps: {
+                event_kind: 'shift',
+                is_shifting: eventEl.getAttribute('data-shifting') === '1',
+                first_in: eventEl.getAttribute('data-first-in') || '08:00:00',
+                first_out: eventEl.getAttribute('data-first-out') || null,
+                second_in: eventEl.getAttribute('data-second-in') || null,
+                second_out: eventEl.getAttribute('data-second-out') || '16:00:00',
             }
-        });
+        };
     }
 
-    // Initialize external draggable Day Applications palette if available
-    const appPaletteEl = config.applicationPaletteId ? document.getElementById(config.applicationPaletteId) : null;
-    if (appPaletteEl && canEdit) {
-        appPaletteEl.addEventListener('pointerdown', function (e) {
-            const appItem = e.target.closest('.fc-app-item');
-            if (appItem) {
-                isDraggingItem = true;
-            }
-        });
+    if (canEdit && (externalContainerEl || appPaletteEl)) {
+        // Prefer a shared always-visible ancestor card so tabbed (x-show) palettes share one Draggable instance
+        const sharedCard = externalContainerEl ? externalContainerEl.closest('.zcmc-calendar-card') : null;
+        const useSharedContainer = Boolean(sharedCard && (!appPaletteEl || sharedCard.contains(appPaletteEl)));
 
-        calendarEl._fcAppDraggableInstance = new Draggable(appPaletteEl, {
-            itemSelector: '.fc-app-item',
-            appendTo: document.body,
-            minDistance: 0,
-            eventData: function (eventEl) {
-                return {
-                    title: eventEl.getAttribute('data-title') || 'Application',
-                    allDay: true,
-                    backgroundColor: eventEl.getAttribute('data-color') || '#7c3aed',
-                    borderColor: eventEl.getAttribute('data-border') || '#6d28d9',
-                    textColor: '#ffffff',
-                    classNames: ['fc-event-application'],
-                    extendedProps: {
-                        event_kind: 'application',
-                        application_type: eventEl.getAttribute('data-app-type') || 'official_time',
-                        badge: eventEl.getAttribute('data-badge') || 'APP',
+        if (useSharedContainer) {
+            sharedCard.addEventListener('pointerdown', function (e) {
+                if (e.target.closest('.fc-shift-item, .fc-app-item')) {
+                    isDraggingItem = true;
+                }
+            });
+
+            calendarEl._fcDraggableInstance = new Draggable(sharedCard, {
+                itemSelector: '.fc-shift-item, .fc-app-item',
+                appendTo: document.body,
+                minDistance: 0,
+                eventData: buildExternalEventData,
+            });
+        } else {
+            if (externalContainerEl) {
+                externalContainerEl.addEventListener('pointerdown', function (e) {
+                    if (e.target.closest('.fc-shift-item')) {
+                        isDraggingItem = true;
                     }
-                };
+                });
+
+                calendarEl._fcDraggableInstance = new Draggable(externalContainerEl, {
+                    itemSelector: '.fc-shift-item',
+                    appendTo: document.body,
+                    minDistance: 0,
+                    eventData: buildExternalEventData,
+                });
             }
-        });
+
+            if (appPaletteEl) {
+                appPaletteEl.addEventListener('pointerdown', function (e) {
+                    if (e.target.closest('.fc-app-item')) {
+                        isDraggingItem = true;
+                    }
+                });
+
+                calendarEl._fcAppDraggableInstance = new Draggable(appPaletteEl, {
+                    itemSelector: '.fc-app-item',
+                    appendTo: document.body,
+                    minDistance: 0,
+                    eventData: buildExternalEventData,
+                });
+            }
+        }
     }
 
     // Helper to format local date without UTC timezone shift (e.g., YYYY-MM-DD)

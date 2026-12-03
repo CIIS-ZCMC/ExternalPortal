@@ -664,7 +664,9 @@
 
     /* External preset card dragging clone */
     .fc-event-dragging.fc-shift-item,
-    body > .fc-shift-item {
+    body > .fc-shift-item,
+    .fc-event-dragging.fc-app-item,
+    body > .fc-app-item {
         z-index: 99999 !important;
         box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.35) !important;
         transform: scale(1.04) !important;
