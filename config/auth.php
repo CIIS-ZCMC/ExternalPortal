@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\ExternalEmployees;
+use App\Models\User;
+
 return [
 
     /*
@@ -41,9 +44,9 @@ return [
             'provider' => 'users',
         ],
         'external' => [
-        'driver' => 'session',
-        'provider' => 'external_users',
-    ],
+            'driver' => 'session',
+            'provider' => 'external_users',
+        ],
     ],
 
     /*
@@ -66,13 +69,13 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
-     'external_users' => [
-        'driver' => 'eloquent',
-        'model' => App\Models\ExternalEmployees::class, 
-    ],
+        'external_users' => [
+            'driver' => 'eloquent',
+            'model' => ExternalEmployees::class,
+        ],
 
     ],
 

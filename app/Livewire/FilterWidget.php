@@ -12,13 +12,16 @@ use Filament\Widgets\Widget;
 class FilterWidget extends Widget implements HasForms
 {
     use InteractsWithForms;
+
     protected string $view = 'livewire.filter-widget';
 
     public array $months = [];
-    public array $years = [];
-    public ?int $selectedMonth = null;
-    public ?int $selectedYear = null;
 
+    public array $years = [];
+
+    public ?int $selectedMonth = null;
+
+    public ?int $selectedYear = null;
 
     public function mount()
     {
@@ -26,17 +29,16 @@ class FilterWidget extends Widget implements HasForms
         $this->selectedYear = now()->year;
 
         $this->months = collect(range(1, 12))
-            ->mapWithKeys(fn($m) => [$m => date('F', mktime(0, 0, 0, $m, 1))])
+            ->mapWithKeys(fn ($m) => [$m => date('F', mktime(0, 0, 0, $m, 1))])
             ->toArray();
 
         $this->years = DTR::selectRaw('YEAR(dtr_date) as year')
             ->distinct()
             ->orderByDesc('year')
             ->pluck('year')
-            ->mapWithKeys(fn($y) => [$y => $y])
+            ->mapWithKeys(fn ($y) => [$y => $y])
             ->toArray();
     }
-
 
     public function getFormSchema(): array
     {
@@ -66,9 +68,7 @@ class FilterWidget extends Widget implements HasForms
 
                         ])->columns(2)->columnSpanFull(),
 
-
-
-                ])->columns(2)
+                ])->columns(2),
         ];
     }
 
@@ -83,7 +83,6 @@ class FilterWidget extends Widget implements HasForms
         $this->selectedYear = $year;
         $this->applyFilter($this->selectedMonth, $year);
     }
-
 
     public function applyFilter($month, $year)
     {

@@ -3,33 +3,31 @@
 namespace App\Livewire;
 
 use App\Models\DTR as DailyTimeRecord;
-use Filament\Actions\BulkActionGroup;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
-use Filament\Forms\Components\DatePicker;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
-use Illuminate\Contracts\Support\Htmlable;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\DatePicker;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Actions\HeaderActionsPosition;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class DTRView extends TableWidget
 {
-
-
     protected $listeners = ['applyFilter' => 'ApplyFilter'];
 
     public int $month;
-    public int $year;
 
+    public int $year;
 
     public function getTableHeading(): string|Htmlable|null
     {
-        return "";
+        return '';
     }
 
     public function getColumnSpan(): int|string|array
@@ -42,7 +40,6 @@ class DTRView extends TableWidget
         $this->month = now()->month;
         $this->year = now()->year;
     }
-
 
     public function ApplyFilter($month, $year)
     {
@@ -61,26 +58,26 @@ class DTRView extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->query(fn(): Builder => $this->getTableQuery())
+            ->query(fn (): Builder => $this->getTableQuery())
             ->columns([
                 TextColumn::make('dtr_date')
                     ->label('Weekday')
                     ->searchable()
                     ->sortable()
                     ->formatStateUsing(function ($state) {
-                        return Carbon::parse($state)->format('d') . " | " . Carbon::parse($state)->format('D');
+                        return Carbon::parse($state)->format('d').' | '.Carbon::parse($state)->format('D');
                     }),
                 TextColumn::make('first_in')->label('First In')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('first_out')->label('First Out')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('second_in')->label('Second In')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('second_out')->label('Second Out')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
 
                 // TextColumn::make('undertime')->label('Undertime')->searchable()
@@ -90,31 +87,31 @@ class DTRView extends TableWidget
 
             ])
             ->filters([
-                Filter::make("dtr_date")
+                Filter::make('dtr_date')
                     ->schema([
-                        DatePicker::make("dtr_date")
-                            ->label("Select Date")
+                        DatePicker::make('dtr_date')
+                            ->label('Select Date')
                             ->reactive(),
                     ])->query(function (Builder $query, array $data) {
                         return $query
-                            ->when($data['dtr_date'], fn($q) => $q->whereDate('dtr_date', $data['dtr_date']));
-                    })
+                            ->when($data['dtr_date'], fn ($q) => $q->whereDate('dtr_date', $data['dtr_date']));
+                    }),
             ])
             ->emptyStateHeading('No DTR Found')
             ->headerActionsPosition(HeaderActionsPosition::Bottom)
             ->headerActions([
                 Action::make('Printdtr')
                     ->label('Print DTR')
-                    ->hidden(fn() => $this->getTableQuery()->count() == 0)
+                    ->hidden(fn () => $this->getTableQuery()->count() == 0)
                     ->icon(Heroicon::Printer)
                     ->url(
-                        fn() => "http://192.168.8.95:8000/generateDtr?biometric_id=[" .
-                            Auth::user()->biometric_id .
-                            "]&monthof=" . $this->month .
-                            "&yearof=" . $this->year .
-                            "&view=2&frontview=0&whole_month=1"
+                        fn () => 'http://192.168.8.95:8000/generateDtr?biometric_id=['.
+                            Auth::user()->biometric_id.
+                            ']&monthof='.$this->month.
+                            '&yearof='.$this->year.
+                            '&view=2&frontview=0&whole_month=1'
                     )
-                    ->openUrlInNewTab()
+                    ->openUrlInNewTab(),
 
             ])
             ->recordActions([])

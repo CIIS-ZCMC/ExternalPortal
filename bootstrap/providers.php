@@ -1,6 +1,9 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\Filament\PortalPanelProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\Filament\PortalPanelProvider::class,
+    AppServiceProvider::class,
+    PortalPanelProvider::class,
 ];
