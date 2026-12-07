@@ -2,31 +2,28 @@
 
 namespace App\Livewire;
 
+use App\Models\DTR;
 use App\Models\ExternalEmployees;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
-use App\Models\DTR;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
-use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Hash;
 
 class UsersListsWidget extends TableWidget
 {
     public function getTableHeading(): string|Htmlable|null
     {
-        return "External Employees Lists";
+        return 'External Employees Lists';
     }
 
     public function getColumnSpan(): int|string|array
@@ -38,84 +35,87 @@ class UsersListsWidget extends TableWidget
     {
         return ExternalEmployees::query();
     }
+
     public function table(Table $table): Table
     {
         return $table
             ->query($this->getTableQuery())
             ->columns([
-                TextColumn::make("status")
-                    ->label("Status")
+                TextColumn::make('status')
+                    ->label('Status')
                     ->searchable()
                     ->sortable()
                     ->badge()
 
-                    ->size("10px")
+                    ->size('10px')
                     ->color(function ($record) {
                         if ($record->deleted_at) {
-                            return "danger";
+                            return 'danger';
                         }
 
-                        $dtr = DTR::where("biometric_id", $record->biometric_id)->first();
-                        return $dtr ? "success" : "danger";
+                        $dtr = DTR::where('biometric_id', $record->biometric_id)->first();
+
+                        return $dtr ? 'success' : 'danger';
                     })
                     ->state(function ($record) {
 
                         if ($record->deleted_at) {
-                            return "INACTIVE";
+                            return 'INACTIVE';
                         }
 
-                        $dtr = DTR::where("biometric_id", $record->biometric_id)->first();
-                        return $dtr ? "ACTIVE" : "INACTIVE";
+                        $dtr = DTR::where('biometric_id', $record->biometric_id)->first();
+
+                        return $dtr ? 'ACTIVE' : 'INACTIVE';
                     }),
 
-                TextColumn::make("biometric_id")
-                    ->label("Biometric ID")
+                TextColumn::make('biometric_id')
+                    ->label('Biometric ID')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("first_name")
-                    ->label("First Name")
+                TextColumn::make('first_name')
+                    ->label('First Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("last_name")
-                    ->label("Last Name")
+                TextColumn::make('last_name')
+                    ->label('Last Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("middle_name")
-                    ->label("Middle Name")
+                TextColumn::make('middle_name')
+                    ->label('Middle Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("position")
-                    ->label("Position")
+                TextColumn::make('position')
+                    ->label('Position')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("email")
-                    ->label("Email")
+                TextColumn::make('email')
+                    ->label('Email')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("contact_number")
-                    ->label("Contact Number")
+                TextColumn::make('contact_number')
+                    ->label('Contact Number')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("agency")
-                    ->label("Agency")
+                TextColumn::make('agency')
+                    ->label('Agency')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("created_at")
-                    ->label("Created At")
+                TextColumn::make('created_at')
+                    ->label('Created At')
                     ->since()
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("username")
-                    ->label("Username")
+                TextColumn::make('username')
+                    ->label('Username')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
@@ -150,52 +150,52 @@ class UsersListsWidget extends TableWidget
                         return $query;
                     }),
 
-
                 SelectFilter::make('agency_filter') // virtual filter name
                     ->label('Agency')
                     ->options([
-                        "Department of Health (DOH)" => "Department of Health (DOH)",
-                        "Department of Education (DepEd)" => "Department of Education (DepEd)",
-                        "Department of the Interior and Local Government (DILG)" => "Department of the Interior and Local Government (DILG)",
-                        "Department of Social Welfare and Development (DSWD)" => "Department of Social Welfare and Development (DSWD)",
-                        "Department of Finance (DOF)" => "Department of Finance (DOF)",
-                        "Department of Budget and Management (DBM)" => "Department of Budget and Management (DBM)",
-                        "Department of Science and Technology (DOST)" => "Department of Science and Technology (DOST)",
-                        "Department of Tourism (DOT)" => "Department of Tourism (DOT)",
-                        "Department of Justice (DOJ)" => "Department of Justice (DOJ)",
-                        "Department of Agriculture (DA)" => "Department of Agriculture (DA)",
-                        "Department of Labor and Employment (DOLE)" => "Department of Labor and Employment (DOLE)",
-                        "Department of National Defense (DND)" => "Department of National Defense (DND)",
-                        "Department of Transportation (DOTr)" => "Department of Transportation (DOTr)",
-                        "Department of Public Works and Highways (DPWH)" => "Department of Public Works and Highways (DPWH)",
-                        "Department of Trade and Industry (DTI)" => "Department of Trade and Industry (DTI)",
-                        "Department of Environment and Natural Resources (DENR)" => "Department of Environment and Natural Resources (DENR)",
-                        "PhilHealth" => "PhilHealth",
-                        "Food and Drug Administration (FDA)" => "Food and Drug Administration (FDA)",
-                        "Professional Regulation Commission (PRC)" => "Professional Regulation Commission (PRC)",
-                        "Commission on Audit (COA)" => "Commission on Audit (COA)",
-                        "Government Service Insurance System (GSIS)" => "Government Service Insurance System (GSIS)",
-                        "Civil Service Commission (CSC)" => "Civil Service Commission (CSC)",
-                        "Provincial Government" => "Provincial Government",
-                        "City Government" => "City Government",
-                        "Municipal Government" => "Municipal Government",
-                        "Barangay Government" => "Barangay Government",
-                        "Commission on Elections (COMELEC)" => "Commission on Elections (COMELEC)",
-                        "Commission on Higher Education (CHED)" => "Commission on Higher Education (CHED)",
-                        "Technical Education and Skills Development Authority (TESDA)" => "Technical Education and Skills Development Authority (TESDA)",
-                        "Philippine National Police (PNP)" => "Philippine National Police (PNP)",
-                        "Armed Forces of the Philippines (AFP)" => "Armed Forces of the Philippines (AFP)",
-                        "Zamboanga City Medical Center (ZCMC)" => "Zamboanga City Medical Center (ZCMC)",
-                        "Other Hospital / Medical Institution" => "Other Hospital / Medical Institution",
-                        "Other Government Agency" => "Other Government Agency",
+                        'Department of Health (DOH)' => 'Department of Health (DOH)',
+                        'Department of Education (DepEd)' => 'Department of Education (DepEd)',
+                        'Department of the Interior and Local Government (DILG)' => 'Department of the Interior and Local Government (DILG)',
+                        'Department of Social Welfare and Development (DSWD)' => 'Department of Social Welfare and Development (DSWD)',
+                        'Department of Finance (DOF)' => 'Department of Finance (DOF)',
+                        'Department of Budget and Management (DBM)' => 'Department of Budget and Management (DBM)',
+                        'Department of Science and Technology (DOST)' => 'Department of Science and Technology (DOST)',
+                        'Department of Tourism (DOT)' => 'Department of Tourism (DOT)',
+                        'Department of Justice (DOJ)' => 'Department of Justice (DOJ)',
+                        'Department of Agriculture (DA)' => 'Department of Agriculture (DA)',
+                        'Department of Labor and Employment (DOLE)' => 'Department of Labor and Employment (DOLE)',
+                        'Department of National Defense (DND)' => 'Department of National Defense (DND)',
+                        'Department of Transportation (DOTr)' => 'Department of Transportation (DOTr)',
+                        'Department of Public Works and Highways (DPWH)' => 'Department of Public Works and Highways (DPWH)',
+                        'Department of Trade and Industry (DTI)' => 'Department of Trade and Industry (DTI)',
+                        'Department of Environment and Natural Resources (DENR)' => 'Department of Environment and Natural Resources (DENR)',
+                        'PhilHealth' => 'PhilHealth',
+                        'Food and Drug Administration (FDA)' => 'Food and Drug Administration (FDA)',
+                        'Professional Regulation Commission (PRC)' => 'Professional Regulation Commission (PRC)',
+                        'Commission on Audit (COA)' => 'Commission on Audit (COA)',
+                        'Government Service Insurance System (GSIS)' => 'Government Service Insurance System (GSIS)',
+                        'Civil Service Commission (CSC)' => 'Civil Service Commission (CSC)',
+                        'Provincial Government' => 'Provincial Government',
+                        'City Government' => 'City Government',
+                        'Municipal Government' => 'Municipal Government',
+                        'Barangay Government' => 'Barangay Government',
+                        'Commission on Elections (COMELEC)' => 'Commission on Elections (COMELEC)',
+                        'Commission on Higher Education (CHED)' => 'Commission on Higher Education (CHED)',
+                        'Technical Education and Skills Development Authority (TESDA)' => 'Technical Education and Skills Development Authority (TESDA)',
+                        'Philippine National Police (PNP)' => 'Philippine National Police (PNP)',
+                        'Armed Forces of the Philippines (AFP)' => 'Armed Forces of the Philippines (AFP)',
+                        'Zamboanga City Medical Center (ZCMC)' => 'Zamboanga City Medical Center (ZCMC)',
+                        'Other Hospital / Medical Institution' => 'Other Hospital / Medical Institution',
+                        'Other Government Agency' => 'Other Government Agency',
                     ])
                     ->query(function (Builder $query, array $data) {
                         $value = $data['value'] ?? null;
                         if ($value) {
                             return $query->where('agency', $value);
                         }
+
                         return $query;
-                    })
+                    }),
             ])
             ->headerActions([
                 //
@@ -211,7 +211,7 @@ class UsersListsWidget extends TableWidget
                     ->action(function ($record) {
                         $record->delete();
                     })
-                    ->visible(fn($record) => $record->deleted_at === null),
+                    ->visible(fn ($record) => $record->deleted_at === null),
                 Action::make('reset_password')
                     ->label('Reset Password')
                     ->icon(Heroicon::LockClosed)
@@ -227,7 +227,6 @@ class UsersListsWidget extends TableWidget
 
                     ])
                     ->action(function ($record, $data) {
-
 
                         $record->update([
                             'password' => Hash::make($data['new_password']),
@@ -255,7 +254,6 @@ class UsersListsWidget extends TableWidget
                     ])
                     ->action(function ($record, $data) {
 
-
                         $record->update([
                             'email' => $data['email'],
                         ]);
@@ -265,16 +263,15 @@ class UsersListsWidget extends TableWidget
                             ->body('Email has been updated successfully')
                             ->success()
                             ->send();
-                    })
+                    }),
 
             ])
             ->toolbarActions([
                 BulkActionGroup::make([]),
 
-
             ])
             ->toolbarActions([
-                BulkActionGroup::make([])
+                BulkActionGroup::make([]),
             ]);
     }
 }

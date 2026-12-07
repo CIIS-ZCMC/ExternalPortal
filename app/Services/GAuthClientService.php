@@ -8,12 +8,13 @@ use Illuminate\Support\Facades\Log;
 class GAuthClientService
 {
     protected string $baseUrl;
+
     protected string $apiKey;
 
     public function __construct()
     {
-        $this->baseUrl = rtrim(config('services.gauth.base_url', env('GAUTH_BASE_URL', 'http://127.0.0.1:8001')), '/');
-        $this->apiKey = config('services.gauth.api_key', env('GAUTH_API_KEY', ''));
+        $this->baseUrl = rtrim((string) (config('services.gauth.base_url') ?: env('GAUTH_BASE_URL', 'http://127.0.0.1:8001')), '/');
+        $this->apiKey = (string) (config('services.gauth.api_key') ?? env('GAUTH_API_KEY', ''));
     }
 
     /**
@@ -42,7 +43,8 @@ class GAuthClientService
             }
 
             if (! $response->successful()) {
-                Log::error('GAuth enrollment failed: ' . $response->body());
+                Log::error('GAuth enrollment failed: '.$response->body());
+
                 return [
                     'success' => false,
                     'message' => $response->json('message', 'Failed to enroll 2FA.'),
@@ -54,7 +56,8 @@ class GAuthClientService
                 'data' => $response->json(),
             ];
         } catch (\Throwable $e) {
-            Log::error('GAuth enrollment exception: ' . $e->getMessage());
+            Log::error('GAuth enrollment exception: '.$e->getMessage());
+
             return [
                 'success' => false,
                 'message' => 'Cannot connect to 2FA authentication server. Please try again later.',
@@ -83,7 +86,8 @@ class GAuthClientService
                 'message' => $response->json('message', $response->successful() ? '2FA Activated' : 'Invalid code entered.'),
             ];
         } catch (\Throwable $e) {
-            Log::error('GAuth activation exception: ' . $e->getMessage());
+            Log::error('GAuth activation exception: '.$e->getMessage());
+
             return [
                 'success' => false,
                 'message' => 'Network error during 2FA activation.',
@@ -122,7 +126,8 @@ class GAuthClientService
                 'message' => $json['message'] ?? ($response->successful() ? 'Verified' : 'Invalid code'),
             ];
         } catch (\Throwable $e) {
-            Log::error('GAuth verify exception: ' . $e->getMessage());
+            Log::error('GAuth verify exception: '.$e->getMessage());
+
             return [
                 'verified' => false,
                 'status' => 500,
@@ -152,7 +157,8 @@ class GAuthClientService
                 'message' => $response->json('message', '2FA reset successfully.'),
             ];
         } catch (\Throwable $e) {
-            Log::error('GAuth reset exception: ' . $e->getMessage());
+            Log::error('GAuth reset exception: '.$e->getMessage());
+
             return [
                 'success' => false,
                 'message' => 'Unable to reach 2FA server to reset.',

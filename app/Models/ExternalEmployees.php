@@ -4,15 +4,15 @@ namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class ExternalEmployees extends Authenticatable implements FilamentUser
 {
     use HasFactory, SoftDeletes;
-    protected $table = "external_employees";
+
+    protected $table = 'external_employees';
 
     public function canAccessPanel(Panel $panel): bool
     {
@@ -48,12 +48,12 @@ class ExternalEmployees extends Authenticatable implements FilamentUser
 
     public function getNameAttribute(): string
     {
-        return trim($this->first_name . ' ' . $this->last_name);
+        return trim($this->first_name.' '.$this->last_name);
     }
 
     public function fullName()
     {
-        return $this->first_name . " " . $this->last_name;
+        return $this->first_name.' '.$this->last_name;
     }
 
     public function dtr()

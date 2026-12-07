@@ -9,7 +9,7 @@ class EditShiftPresets extends EditRecord
 {
     protected static string $resource = ShiftPresetsResource::class;
 
-    public function mount(int | string $record): void
+    public function mount(int|string $record): void
     {
         static::authorizeResourceAccess();
         parent::mount($record);

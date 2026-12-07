@@ -8,12 +8,12 @@ use App\Filament\AdministratorPanel\Resources\ExternalLists\Pages\ListExternalLi
 use App\Filament\AdministratorPanel\Resources\ExternalLists\Schemas\ExternalListsForm;
 use App\Filament\AdministratorPanel\Resources\ExternalLists\Tables\ExternalListsTable;
 use App\Models\ExternalEmployees;
-
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ExternalListsResource extends Resource
 {
@@ -33,28 +33,28 @@ class ExternalListsResource extends Resource
 
     public static function canViewAny(): bool
     {
-       
+
         return true;
     }
 
-    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    public static function getEloquentQuery(): Builder
     {
         $query = parent::getEloquentQuery();
         $admin = auth('administrator')->user();
 
-        if ($admin && !empty($admin->assigned_agencies)) {
+        if ($admin && ! empty($admin->assigned_agencies)) {
             $agencies = is_array($admin->assigned_agencies)
                 ? $admin->assigned_agencies
                 : json_decode($admin->assigned_agencies, true);
 
-            if (!empty($agencies)) {
+            if (! empty($agencies)) {
                 $query->whereIn('agency', $agencies);
             }
         }
 
         return $query;
     }
-    
+
     public static function form(Schema $schema): Schema
     {
         return ExternalListsForm::configure($schema);

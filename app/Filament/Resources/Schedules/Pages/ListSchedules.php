@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\Schedules\Pages;
 
+use App\Filament\Pages\MyScheduleCalendar;
 use App\Filament\Resources\Schedules\ScheduleResource;
 use App\Livewire\FilterWidget;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\On;
 
 class ListSchedules extends ListRecords
@@ -19,6 +22,7 @@ class ListSchedules extends ListRecords
     protected $listeners = ['applyFilter' => 'ApplyFilter'];
 
     public int $month;
+
     public int $year;
 
     public function mount(): void
@@ -51,11 +55,11 @@ class ListSchedules extends ListRecords
             : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 
         $details = array_filter([$position, $agency]);
-        $detailsStr = !empty($details) ? implode(' &bull; ', $details) : 'External Personnel';
+        $detailsStr = ! empty($details) ? implode(' &bull; ', $details) : 'External Personnel';
 
-        $pinBadge = $bioId ? "<span style='display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-family: ui-monospace, monospace; font-weight: 600; background-color: rgba(16, 185, 129, 0.12); color: rgb(5, 150, 105); border: 1px solid rgba(16, 185, 129, 0.3);'>PIN: {$bioId}</span>" : "";
+        $pinBadge = $bioId ? "<span style='display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-family: ui-monospace, monospace; font-weight: 600; background-color: rgba(16, 185, 129, 0.12); color: rgb(5, 150, 105); border: 1px solid rgba(16, 185, 129, 0.3);'>PIN: {$bioId}</span>" : '';
 
-        return new \Illuminate\Support\HtmlString("
+        return new HtmlString("
             <div style='display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.875rem;' class='text-slate-600 dark:text-slate-400'>
                 <span>{$greeting}, <strong class='text-slate-900 dark:text-white'>{$name}</strong>!</span>
                 <span style='color: #cbd5e1;' class='hidden sm:inline dark:text-slate-600'>|</span>
@@ -65,7 +69,7 @@ class ListSchedules extends ListRecords
         ");
     }
 
-    public function getHeaderWidgetsColumns(): int | array
+    public function getHeaderWidgetsColumns(): int|array
     {
         return 1;
     }
@@ -73,13 +77,13 @@ class ListSchedules extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            \Filament\Actions\Action::make('calendar_view')
-                ->label("Calendar View (Drag & Drop)")
+            Action::make('calendar_view')
+                ->label('Calendar View (Drag & Drop)')
                 ->icon('heroicon-o-calendar')
                 ->color('primary')
-                ->url(\App\Filament\Pages\MyScheduleCalendar::getUrl()),
+                ->url(MyScheduleCalendar::getUrl()),
             CreateAction::make()
-                ->label("Plot New Schedule")
+                ->label('Plot New Schedule')
                 ->icon('heroicon-o-plus'),
         ];
     }

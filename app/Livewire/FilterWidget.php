@@ -8,6 +8,7 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Schemas\Components\Group;
 use Filament\Widgets\Widget;
+use Illuminate\Support\Facades\Schema;
 
 class FilterWidget extends Widget implements HasForms
 {
@@ -16,8 +17,11 @@ class FilterWidget extends Widget implements HasForms
     protected string $view = 'livewire.filter-widget';
 
     public array $months = [];
+
     public array $years = [];
+
     public ?int $selectedMonth = null;
+
     public ?int $selectedYear = null;
 
     public function mount()
@@ -26,12 +30,12 @@ class FilterWidget extends Widget implements HasForms
         $this->selectedYear = now()->year;
 
         $this->months = collect(range(1, 12))
-            ->mapWithKeys(fn($m) => [$m => date('F', mktime(0, 0, 0, $m, 1))])
+            ->mapWithKeys(fn ($m) => [$m => date('F', mktime(0, 0, 0, $m, 1))])
             ->toArray();
 
         $dbYears = [];
         try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('daily_time_records')) {
+            if (Schema::hasTable('daily_time_records')) {
                 $dbYears = DTR::selectRaw('YEAR(dtr_date) as year')
                     ->distinct()
                     ->orderByDesc('year')
@@ -48,11 +52,11 @@ class FilterWidget extends Widget implements HasForms
         rsort($allYears);
 
         $this->years = collect($allYears)
-            ->mapWithKeys(fn($y) => [$y => (string)$y])
+            ->mapWithKeys(fn ($y) => [$y => (string) $y])
             ->toArray();
     }
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function getColumnSpan(): int|string|array
     {

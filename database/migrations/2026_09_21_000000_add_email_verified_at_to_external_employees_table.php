@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('external_employees', function (Blueprint $table) {
-            if (!Schema::hasColumn('external_employees', 'email_verified_at')) {
+            if (! Schema::hasColumn('external_employees', 'email_verified_at')) {
                 $table->timestamp('email_verified_at')->nullable()->after('email');
             }
         });
@@ -22,7 +22,7 @@ return new class extends Migration
         DB::table('external_employees')
             ->whereNull('email_verified_at')
             ->update([
-                'email_verified_at' => DB::raw('COALESCE(created_at, NOW())')
+                'email_verified_at' => DB::raw('COALESCE(created_at, NOW())'),
             ]);
     }
 

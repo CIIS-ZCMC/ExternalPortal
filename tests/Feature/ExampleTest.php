@@ -3,10 +3,59 @@
 namespace Tests\Feature;
 
 // use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Filament\AdministratorPanel\Resources\Administrators\Pages\ListAdministrators;
+use App\Filament\AdministratorPanel\Resources\Administrators\Tables\AdministratorsTable;
+use App\Filament\AdministratorPanel\Resources\Devices\Pages\ListDevices;
+use App\Filament\AdministratorPanel\Resources\Devices\Tables\DevicesTable;
+use App\Filament\Resources\Schedules\Pages\ListSchedules;
+use App\Filament\Resources\Schedules\Tables\SchedulesTable;
+use App\Livewire\DTRView;
+use App\Livewire\FilterWidget;
+use App\Models\Administrator;
+use App\Models\CustomSchedule;
+use App\Models\Devices;
+use App\Models\ExternalEmployees;
+use Filament\Tables\Table;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $schema = Schema::connection('external_employees');
+
+        if (! $schema->hasTable('external_employee_schedules')) {
+            $schema->create('external_employee_schedules', function ($table) {
+                $table->id();
+                $table->unsignedBigInteger('external_employee_id');
+                $table->date('dtr_date');
+                $table->boolean('is_shifting')->default(false);
+                $table->string('first_in')->nullable();
+                $table->string('first_out')->nullable();
+                $table->string('second_in')->nullable();
+                $table->string('second_out')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (! $schema->hasTable('external_employee_applications')) {
+            $schema->create('external_employee_applications', function ($table) {
+                $table->id();
+                $table->unsignedBigInteger('external_employee_id');
+                $table->date('dtr_date');
+                $table->string('application_type', 50);
+                $table->string('custom_label', 60)->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
     /**
      * A basic test example.
      */
@@ -21,15 +70,15 @@ class ExampleTest extends TestCase
 
     public function test_administrators_table_columns(): void
     {
-        $admin = new \App\Models\Administrator([
+        $admin = new Administrator([
             'name' => 'Admin User',
             'username' => 'admin',
             'email' => 'admin@example.com',
             'role' => 1,
         ]);
 
-        $table = \App\Filament\AdministratorPanel\Resources\Administrators\Tables\AdministratorsTable::configure(
-            \Filament\Tables\Table::make(\Livewire\Livewire::new(\App\Filament\AdministratorPanel\Resources\Administrators\Pages\ListAdministrators::class))
+        $table = AdministratorsTable::configure(
+            Table::make(Livewire::new(ListAdministrators::class))
         );
 
         $roleColumn = $table->getColumn('role');
@@ -40,12 +89,12 @@ class ExampleTest extends TestCase
 
     public function test_schedules_table_columns(): void
     {
-        $schedule = new \App\Models\CustomSchedule([
+        $schedule = new CustomSchedule([
             'is_shifting' => true,
         ]);
 
-        $table = \App\Filament\Resources\Schedules\Tables\SchedulesTable::configure(
-            \Filament\Tables\Table::make(\Livewire\Livewire::new(\App\Filament\Resources\Schedules\Pages\ListSchedules::class))
+        $table = SchedulesTable::configure(
+            Table::make(Livewire::new(ListSchedules::class))
         );
 
         $shiftColumn = $table->getColumn('is_shifting');
@@ -56,7 +105,7 @@ class ExampleTest extends TestCase
 
     public function test_devices_table_columns(): void
     {
-        $device = new \App\Models\Devices([
+        $device = new Devices([
             'device_name' => 'Main Gate Scanner',
             'ip_address' => '192.168.1.100',
             'for_attendance' => 1,
@@ -64,8 +113,8 @@ class ExampleTest extends TestCase
             'is_active' => 1,
         ]);
 
-        $table = \App\Filament\AdministratorPanel\Resources\Devices\Tables\DevicesTable::configure(
-            \Filament\Tables\Table::make(\Livewire\Livewire::new(\App\Filament\AdministratorPanel\Resources\Devices\Pages\ListDevices::class))
+        $table = DevicesTable::configure(
+            Table::make(Livewire::new(ListDevices::class))
         );
 
         $roleColumn = $table->getColumn('for_attendance');
@@ -76,7 +125,7 @@ class ExampleTest extends TestCase
 
     public function test_dtr_view_handles_offline_api_gracefully(): void
     {
-        $user = new \App\Models\ExternalEmployees([
+        $user = new ExternalEmployees([
             'first_name' => 'John',
             'last_name' => 'Doe',
             'biometric_id' => '8008',
@@ -84,13 +133,13 @@ class ExampleTest extends TestCase
         ]);
         $this->actingAs($user, 'external');
 
-        \Illuminate\Support\Facades\Http::fake([
+        Http::fake([
             '*' => function () {
-                throw new \Illuminate\Http\Client\ConnectionException('cURL error 7: Failed to connect to host');
+                throw new ConnectionException('cURL error 7: Failed to connect to host');
             },
         ]);
 
-        $dtrView = new \App\Livewire\DTRView();
+        $dtrView = new DTRView;
         $dtrView->year = 2026;
         $dtrView->month = 9;
 
@@ -103,7 +152,7 @@ class ExampleTest extends TestCase
 
     public function test_apply_filter_on_components(): void
     {
-        $user = new \App\Models\ExternalEmployees([
+        $user = new ExternalEmployees([
             'id' => 1,
             'first_name' => 'John',
             'last_name' => 'Doe',
@@ -112,17 +161,17 @@ class ExampleTest extends TestCase
         ]);
         $this->actingAs($user, 'external');
 
-        \Livewire\Livewire::test(\App\Livewire\FilterWidget::class)
+        Livewire::test(FilterWidget::class)
             ->set('selectedMonth', 11)
             ->set('selectedYear', 2025)
             ->assertDispatched('applyFilter');
 
-        \Livewire\Livewire::test(\App\Filament\Resources\Schedules\Pages\ListSchedules::class)
+        Livewire::test(ListSchedules::class)
             ->dispatch('applyFilter', 11, 2025)
             ->assertSet('month', 11)
             ->assertSet('year', 2025);
 
-        \Livewire\Livewire::test(\App\Livewire\DTRView::class)
+        Livewire::test(DTRView::class)
             ->dispatch('applyFilter', 11, 2025)
             ->assertSet('month', 11)
             ->assertSet('year', 2025);
@@ -130,7 +179,7 @@ class ExampleTest extends TestCase
 
     public function test_portal_pages_render_successfully(): void
     {
-        $user = new \App\Models\ExternalEmployees([
+        $user = new ExternalEmployees([
             'first_name' => 'John',
             'last_name' => 'Doe',
             'biometric_id' => '8008',

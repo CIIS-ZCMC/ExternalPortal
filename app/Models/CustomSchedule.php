@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomSchedule extends Model
 {
-
     protected $table = 'custom_schedules';
+
     protected $connection = 'external_employees';
 
     protected $fillable = [

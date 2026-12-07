@@ -23,6 +23,7 @@ class CreateSchedule extends CreateRecord
                     $item['first_out'] = null;
                     $item['second_in'] = null;
                 }
+
                 return $item;
             }, $data['schedule_4entries']);
         }
@@ -31,18 +32,19 @@ class CreateSchedule extends CreateRecord
             $dbRecord = ExternalEmployeeSchedule::where('external_employee_id', $employeeExternalId)
                 ->where('dtr_date', $entry['dtr_date']);
 
-
             if ($dbRecord->exists()) {
                 Notification::make()
                     ->title('Duplicate Schedule')
-                    ->body("A schedule for " . $entry['dtr_date'] . " already exists.")
+                    ->body('A schedule for '.$entry['dtr_date'].' already exists.')
                     ->danger()
                     ->send();
+
                 return $dbRecord->first();
             }
 
             $lastRecord = ExternalEmployeeSchedule::create($entry);
         }
+
         return $lastRecord;
     }
 

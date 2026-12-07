@@ -16,8 +16,8 @@ class TwoFactorSettingsController extends Controller
 
     protected function resolveUser(Request $request)
     {
-        return Auth::guard('external')->user() 
-            ?? Auth::guard('administrator')->user() 
+        return Auth::guard('external')->user()
+            ?? Auth::guard('administrator')->user()
             ?? $request->user();
     }
 
@@ -29,7 +29,7 @@ class TwoFactorSettingsController extends Controller
     {
         $user = $this->resolveUser($request);
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -68,7 +68,7 @@ class TwoFactorSettingsController extends Controller
 
         $user = $this->resolveUser($request);
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -105,7 +105,7 @@ class TwoFactorSettingsController extends Controller
     {
         $user = $this->resolveUser($request);
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -129,7 +129,7 @@ class TwoFactorSettingsController extends Controller
     {
         $user = $this->resolveUser($request);
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 

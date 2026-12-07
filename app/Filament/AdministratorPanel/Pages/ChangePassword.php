@@ -92,7 +92,7 @@ class ChangePassword extends Page implements HasForms
 
         $user = auth('administrator')->user();
 
-        if (!Hash::check($data['current_password'], $user->password)) {
+        if (! Hash::check($data['current_password'], $user->password)) {
             throw ValidationException::withMessages([
                 'data.current_password' => 'The current password provided is incorrect.',
             ]);

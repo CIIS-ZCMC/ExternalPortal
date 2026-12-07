@@ -4,6 +4,8 @@ namespace App\Livewire;
 
 use App\Models\ExternalEmployees;
 use App\Models\ExternalEmployeeSchedule;
+use App\Models\ShiftPreset;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -16,7 +18,6 @@ use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -35,12 +36,13 @@ class ViewScheduleAdminWidget extends TableWidget
     protected $listeners = ['applyFilter' => 'ApplyFilter'];
 
     public int $month;
+
     public int $year;
 
     public function mount()
     {
         $this->month = now()->month;
-        $this->year  = now()->year;
+        $this->year = now()->year;
 
         // Resolve the external employee's PK once so table() and action closures
         // never need to run ExternalEmployees::where(...) again per render.
@@ -53,12 +55,12 @@ class ViewScheduleAdminWidget extends TableWidget
     public function ApplyFilter($month, $year)
     {
         $this->month = $month;
-        $this->year  = $year;
+        $this->year = $year;
     }
 
     public function getColumnSpan(): int|string|array
     {
-        return "full";
+        return 'full';
     }
 
     public function table(Table $table): Table
@@ -69,10 +71,10 @@ class ViewScheduleAdminWidget extends TableWidget
 
         return $table
             ->query(
-                fn(): Builder => ExternalEmployeeSchedule::query()
+                fn (): Builder => ExternalEmployeeSchedule::query()
                     ->where('external_employee_id', $externalEmployeeId)
-                    ->whereMonth("dtr_date", $this->month)
-                    ->whereYear("dtr_date", $this->year)
+                    ->whereMonth('dtr_date', $this->month)
+                    ->whereYear('dtr_date', $this->year)
             )
             ->columns([
                 TextColumn::make('dtr_date')
@@ -81,27 +83,30 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->sortable()
                     ->badge()
                     ->color(function ($state) {
-                        $day = \Carbon\Carbon::parse($state)->dayOfWeek;
+                        $day = Carbon::parse($state)->dayOfWeek;
+
                         return in_array($day, [0, 6]) ? 'warning' : 'gray';
                     })
                     ->formatStateUsing(function ($state) {
-                        return \Carbon\Carbon::parse($state)->format('d M') . ' (' . \Carbon\Carbon::parse($state)->format('D') . ')';
+                        return Carbon::parse($state)->format('d M').' ('.Carbon::parse($state)->format('D').')';
                     }),
 
                 TextColumn::make('is_shifting')
                     ->label('Shift Type')
                     ->badge()
-                    ->color(fn($state) => $state ? 'info' : 'gray')
-                    ->icon(fn($state) => $state ? 'heroicon-o-arrow-path' : 'heroicon-o-building-office')
-                    ->formatStateUsing(fn($state) => $state ? 'Shifting' : 'Office Hours'),
+                    ->color(fn ($state) => $state ? 'info' : 'gray')
+                    ->icon(fn ($state) => $state ? 'heroicon-o-arrow-path' : 'heroicon-o-building-office')
+                    ->formatStateUsing(fn ($state) => $state ? 'Shifting' : 'Office Hours'),
 
                 TextColumn::make('first_in')
                     ->label('AM In')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }
@@ -112,9 +117,11 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->fontFamily('mono')
                     ->default('--:--')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }
@@ -125,9 +132,11 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->fontFamily('mono')
                     ->default('--:--')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }
@@ -137,9 +146,11 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->label('PM Out')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }
@@ -158,8 +169,8 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->icon(Heroicon::Plus)
                     ->modalWidth('full')
                     ->schema([
-                        Section::make("Plot Schedule")
-                            ->description("Define the shift hours to accurately align with Daily Time Records (DTR).")
+                        Section::make('Plot Schedule')
+                            ->description('Define the shift hours to accurately align with Daily Time Records (DTR).')
                             ->icon(Heroicon::Calendar)
                             ->components([
                                 Repeater::make('schedule_4entries')
@@ -179,19 +190,20 @@ class ViewScheduleAdminWidget extends TableWidget
                                     })
                                     ->schema([
                                         Checkbox::make('is_shifting')
-                                            ->label("Is Shifting")
+                                            ->label('Is Shifting')
                                             ->live()
                                             ->columnSpan(1),
                                         Select::make('time_shift')
-                                            ->label("Time Shift")
-                                            ->disabled(fn($get) => !$get('is_shifting'))
+                                            ->label('Time Shift')
+                                            ->disabled(fn ($get) => ! $get('is_shifting'))
                                             ->options(function () {
                                                 try {
-                                                    $presets = \App\Models\ShiftPreset::active()->get();
+                                                    $presets = ShiftPreset::active()->get();
                                                     if ($presets->isNotEmpty()) {
                                                         return $presets->pluck('name', 'id')->toArray();
                                                     }
-                                                } catch (\Throwable $e) {}
+                                                } catch (\Throwable $e) {
+                                                }
 
                                                 return [
                                                     '1' => '10:00 AM - 06:00 PM',
@@ -214,15 +226,17 @@ class ViewScheduleAdminWidget extends TableWidget
 
                                                     // Try dynamic ShiftPreset model first
                                                     try {
-                                                        $preset = \App\Models\ShiftPreset::find($shift);
+                                                        $preset = ShiftPreset::find($shift);
                                                         if ($preset) {
-                                                            $set("first_in", $preset->first_in);
-                                                            $set("second_out", $preset->second_out);
-                                                            $set("first_out", $preset->first_out);
-                                                            $set("second_in", $preset->second_in);
+                                                            $set('first_in', $preset->first_in);
+                                                            $set('second_out', $preset->second_out);
+                                                            $set('first_out', $preset->first_out);
+                                                            $set('second_in', $preset->second_in);
+
                                                             return;
                                                         }
-                                                    } catch (\Throwable $e) {}
+                                                    } catch (\Throwable $e) {
+                                                    }
 
                                                     $shiftMap = [
                                                         '1' => ['10:00:00', '18:00:00'],
@@ -238,47 +252,47 @@ class ViewScheduleAdminWidget extends TableWidget
                                                         '11' => ['06:00:00', '22:00:00'],
                                                     ];
                                                     $times = $shiftMap[$shift] ?? ['08:00:00', '16:00:00'];
-                                                    $set("first_in", $times[0]);
-                                                    $set("second_out", $times[1]);
-                                                    $set("first_out", null);
-                                                    $set("second_in", null);
+                                                    $set('first_in', $times[0]);
+                                                    $set('second_out', $times[1]);
+                                                    $set('first_out', null);
+                                                    $set('second_in', null);
                                                 }
                                             })
                                             ->columnSpan(1),
                                         Checkbox::make('is_normal')
-                                            ->label("Is Normal")
-                                            ->disabled(fn($get) => $get('is_shifting'))
+                                            ->label('Is Normal')
+                                            ->disabled(fn ($get) => $get('is_shifting'))
                                             ->live()
                                             ->afterStateUpdated(function ($set, $get) {
                                                 if ($get('is_normal')) {
-                                                    $set("first_in", "08:00:00");
-                                                    $set("first_out", "12:00:00");
-                                                    $set("second_in", "13:00:00");
-                                                    $set("second_out", "17:00:00");
+                                                    $set('first_in', '08:00:00');
+                                                    $set('first_out', '12:00:00');
+                                                    $set('second_in', '13:00:00');
+                                                    $set('second_out', '17:00:00');
                                                 } else {
-                                                    $set("first_in", null);
-                                                    $set("first_out", null);
-                                                    $set("second_in", null);
-                                                    $set("second_out", null);
+                                                    $set('first_in', null);
+                                                    $set('first_out', null);
+                                                    $set('second_in', null);
+                                                    $set('second_out', null);
                                                 }
                                             })
                                             ->columnSpan(1),
-                                        DatePicker::make("dtr_date")
-                                            ->label("Schedule Date")
+                                        DatePicker::make('dtr_date')
+                                            ->label('Schedule Date')
                                             ->required(),
-                                        TimePicker::make("first_in")
-                                            ->label("First In")
+                                        TimePicker::make('first_in')
+                                            ->label('First In')
                                             ->required(),
-                                        TimePicker::make("first_out")
-                                            ->label("First Out")
-                                            ->hidden(fn($get) => $get('is_shifting'))
+                                        TimePicker::make('first_out')
+                                            ->label('First Out')
+                                            ->hidden(fn ($get) => $get('is_shifting'))
                                             ->required(),
-                                        TimePicker::make("second_in")
-                                            ->label("Second In")
-                                            ->hidden(fn($get) => $get('is_shifting'))
+                                        TimePicker::make('second_in')
+                                            ->label('Second In')
+                                            ->hidden(fn ($get) => $get('is_shifting'))
                                             ->required(),
-                                        TimePicker::make("second_out")
-                                            ->label("Second Out")
+                                        TimePicker::make('second_out')
+                                            ->label('Second Out')
                                             ->required(),
 
                                     ])
@@ -287,7 +301,7 @@ class ViewScheduleAdminWidget extends TableWidget
                                     ->required(),
 
                             ])
-                            ->columnSpanFull()
+                            ->columnSpanFull(),
                     ])->action(function (array $data) {
                         // Use the cached PK — no extra DB query on button click.
                         $employeeExternalId = $this->external_employee_id;
@@ -299,6 +313,7 @@ class ViewScheduleAdminWidget extends TableWidget
                                     $item['first_out'] = null;
                                     $item['second_in'] = null;
                                 }
+
                                 return $item;
                             }, $data['schedule_4entries']);
                         }
@@ -310,15 +325,16 @@ class ViewScheduleAdminWidget extends TableWidget
                             if ($dbRecord->exists()) {
                                 Notification::make()
                                     ->title('Duplicate Schedule')
-                                    ->body("A schedule for " . $entry['dtr_date'] . " already exists.")
+                                    ->body('A schedule for '.$entry['dtr_date'].' already exists.')
                                     ->danger()
                                     ->send();
+
                                 return $dbRecord->first();
                             }
 
                             ExternalEmployeeSchedule::create($entry);
                         }
-                    })
+                    }),
             ])
             ->recordActions([
                 Action::make('edit')
@@ -334,29 +350,30 @@ class ViewScheduleAdminWidget extends TableWidget
                     ->mountUsing(function ($form, $record) {
                         $form->fill([
                             'is_shifting' => $record->is_shifting,
-                            'dtr_date'    => $record->dtr_date,
-                            'first_in'    => $record->first_in,
-                            'first_out'   => $record->first_out,
-                            'second_in'   => $record->second_in,
-                            'second_out'  => $record->second_out,
+                            'dtr_date' => $record->dtr_date,
+                            'first_in' => $record->first_in,
+                            'first_out' => $record->first_out,
+                            'second_in' => $record->second_in,
+                            'second_out' => $record->second_out,
                         ]);
                     })
                     ->schema(function ($record) {
                         return [
                             Checkbox::make('is_shifting')
-                                ->label("Is Shifting")
+                                ->label('Is Shifting')
                                 ->live()
                                 ->columnSpan(1),
                             Select::make('time_shift')
-                                ->label("Time Shift")
-                                ->disabled(fn($get) => !$get('is_shifting'))
+                                ->label('Time Shift')
+                                ->disabled(fn ($get) => ! $get('is_shifting'))
                                 ->options(function () {
                                     try {
-                                        $presets = \App\Models\ShiftPreset::active()->get();
+                                        $presets = ShiftPreset::active()->get();
                                         if ($presets->isNotEmpty()) {
                                             return $presets->pluck('name', 'id')->toArray();
                                         }
-                                    } catch (\Throwable $e) {}
+                                    } catch (\Throwable $e) {
+                                    }
 
                                     return [
                                         '1' => '10:00 AM - 06:00 PM',
@@ -379,15 +396,17 @@ class ViewScheduleAdminWidget extends TableWidget
 
                                         // Try dynamic ShiftPreset model first
                                         try {
-                                            $preset = \App\Models\ShiftPreset::find($shift);
+                                            $preset = ShiftPreset::find($shift);
                                             if ($preset) {
-                                                $set("first_in", $preset->first_in);
-                                                $set("second_out", $preset->second_out);
-                                                $set("first_out", $preset->first_out);
-                                                $set("second_in", $preset->second_in);
+                                                $set('first_in', $preset->first_in);
+                                                $set('second_out', $preset->second_out);
+                                                $set('first_out', $preset->first_out);
+                                                $set('second_in', $preset->second_in);
+
                                                 return;
                                             }
-                                        } catch (\Throwable $e) {}
+                                        } catch (\Throwable $e) {
+                                        }
 
                                         $shiftMap = [
                                             '1' => ['10:00:00', '18:00:00'],
@@ -403,40 +422,40 @@ class ViewScheduleAdminWidget extends TableWidget
                                             '11' => ['06:00:00', '22:00:00'],
                                         ];
                                         $times = $shiftMap[$shift] ?? ['08:00:00', '16:00:00'];
-                                        $set("first_in", $times[0]);
-                                        $set("second_out", $times[1]);
-                                        $set("first_out", null);
-                                        $set("second_in", null);
+                                        $set('first_in', $times[0]);
+                                        $set('second_out', $times[1]);
+                                        $set('first_out', null);
+                                        $set('second_in', null);
                                     }
                                 })
                                 ->columnSpan(1),
-                            DatePicker::make("dtr_date")
-                                ->label("Schedule Date")
+                            DatePicker::make('dtr_date')
+                                ->label('Schedule Date')
                                 ->required(),
-                            TimePicker::make("first_in")
-                                ->label("First In")
+                            TimePicker::make('first_in')
+                                ->label('First In')
                                 ->required(),
-                            TimePicker::make("first_out")
-                                ->label("First Out")
-                                ->hidden(fn($get) => $get('is_shifting'))
+                            TimePicker::make('first_out')
+                                ->label('First Out')
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
-                            TimePicker::make("second_in")
-                                ->label("Second In")
-                                ->hidden(fn($get) => $get('is_shifting'))
+                            TimePicker::make('second_in')
+                                ->label('Second In')
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
-                            TimePicker::make("second_out")
-                                ->label("Second Out")
+                            TimePicker::make('second_out')
+                                ->label('Second Out')
                                 ->required(),
                         ];
                     })
                     ->action(function ($record, $data) {
                         ExternalEmployeeSchedule::find($record->id)->update([
                             'is_shifting' => $data['is_shifting'],
-                            'dtr_date'    => $data['dtr_date'],
-                            'first_in'    => $data['first_in'],
-                            'first_out'   => $data['first_out'] ?? null,
-                            'second_in'   => $data['second_in'] ?? null,
-                            'second_out'  => $data['second_out'],
+                            'dtr_date' => $data['dtr_date'],
+                            'first_in' => $data['first_in'],
+                            'first_out' => $data['first_out'] ?? null,
+                            'second_in' => $data['second_in'] ?? null,
+                            'second_out' => $data['second_out'],
                         ]);
                         Notification::make()
                             ->title('Schedule updated successfully')

@@ -3,6 +3,7 @@
 namespace App\Filament\AdministratorPanel\Resources\Administrators\Pages;
 
 use App\Filament\AdministratorPanel\Resources\Administrators\AdministratorsResource;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListAdministrators extends ListRecords
@@ -12,7 +13,7 @@ class ListAdministrators extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            \Filament\Actions\CreateAction::make()
+            CreateAction::make()
                 ->label('Add Administrator')
                 ->icon('heroicon-o-plus'),
         ];

@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Administrator;
 use Illuminate\Database\Seeder;
 
 class AdminUserseeder extends Seeder
@@ -12,7 +12,7 @@ class AdminUserseeder extends Seeder
      */
     public function run(): void
     {
-        \App\Models\Administrator::create([
+        Administrator::create([
             'name' => 'Administrator',
             'email' => 'admin@zcmc.com',
             'username' => 'administrator',

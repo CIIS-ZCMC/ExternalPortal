@@ -2,29 +2,26 @@
 
 namespace App\Filament\Resources\Schedules\Tables;
 
-
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
 use App\Models\ExternalEmployeeSchedule;
+use App\Models\ShiftPreset;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class SchedulesTable
 {
-
     public static function configure(Table $table): Table
     {
         return $table
@@ -32,8 +29,8 @@ class SchedulesTable
             ->modifyQueryUsing(function (Builder $query, $livewire) {
                 return $query
                     ->where('external_employee_id', Auth::guard('external')->id())
-                    ->when($livewire->month, fn($q) => $q->whereMonth('dtr_date', $livewire->month))
-                    ->when($livewire->year, fn($q) => $q->whereYear('dtr_date', $livewire->year))
+                    ->when($livewire->month, fn ($q) => $q->whereMonth('dtr_date', $livewire->month))
+                    ->when($livewire->year, fn ($q) => $q->whereYear('dtr_date', $livewire->year))
                     ->orderBy('dtr_date', 'asc');
             })
             ->recordUrl(null)
@@ -45,24 +42,27 @@ class SchedulesTable
                     ->badge()
                     ->color(function ($state) {
                         $day = Carbon::parse($state)->dayOfWeek;
+
                         return in_array($day, [0, 6]) ? 'warning' : 'gray';
                     })
                     ->formatStateUsing(function ($state) {
-                        return Carbon::parse($state)->format('d M') . ' (' . Carbon::parse($state)->format('D') . ')';
+                        return Carbon::parse($state)->format('d M').' ('.Carbon::parse($state)->format('D').')';
                     }),
 
                 TextColumn::make('is_shifting')
                     ->label('Shift Type')
                     ->badge()
-                    ->color(fn($state) => $state ? 'info' : 'gray')
-                    ->icon(fn($state) => $state ? 'heroicon-o-arrow-path' : 'heroicon-o-building-office')
-                    ->formatStateUsing(fn($state) => $state ? 'Shifting' : 'Office Hours'),
+                    ->color(fn ($state) => $state ? 'info' : 'gray')
+                    ->icon(fn ($state) => $state ? 'heroicon-o-arrow-path' : 'heroicon-o-building-office')
+                    ->formatStateUsing(fn ($state) => $state ? 'Shifting' : 'Office Hours'),
 
                 TextColumn::make('first_in')
                     ->label('AM In')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -75,7 +75,9 @@ class SchedulesTable
                     ->fontFamily('mono')
                     ->default('--:--')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -88,7 +90,9 @@ class SchedulesTable
                     ->fontFamily('mono')
                     ->default('--:--')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -100,7 +104,9 @@ class SchedulesTable
                     ->label('PM Out')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -115,14 +121,15 @@ class SchedulesTable
                             ->label('Filter Specific Date')
                             ->native(false)
                             ->displayFormat('F j, Y')
-                            ->minDate(fn($livewire) => Carbon::create($livewire->year ?? now()->year, $livewire->month ?? now()->month, 1)->startOfMonth())
-                            ->maxDate(fn($livewire) => Carbon::create($livewire->year ?? now()->year, $livewire->month ?? now()->month, 1)->endOfMonth()),
+                            ->minDate(fn ($livewire) => Carbon::create($livewire->year ?? now()->year, $livewire->month ?? now()->month, 1)->startOfMonth())
+                            ->maxDate(fn ($livewire) => Carbon::create($livewire->year ?? now()->year, $livewire->month ?? now()->month, 1)->endOfMonth()),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query->when(
                             $data['dtr_date'] ?? null,
                             function (Builder $query, $date) {
                                 $carbonDate = Carbon::parse($date);
+
                                 return $query
                                     ->whereDate('dtr_date', $carbonDate);
                             }
@@ -132,8 +139,9 @@ class SchedulesTable
                         if (! ($data['dtr_date'] ?? null)) {
                             return null;
                         }
-                        return 'Date: ' . Carbon::parse($data['dtr_date'])->format('F j, Y');
-                    })
+
+                        return 'Date: '.Carbon::parse($data['dtr_date'])->format('F j, Y');
+                    }),
             ])
             ->recordActions([
                 Action::make('edit')
@@ -159,19 +167,20 @@ class SchedulesTable
                     ->schema(function ($record) {
                         return [
                             Checkbox::make('is_shifting')
-                                ->label("Is Shifting")
+                                ->label('Is Shifting')
                                 ->live()
                                 ->columnSpan(1),
                             Select::make('time_shift')
-                                ->label("Time Shift")
-                                ->disabled(fn($get) => !$get('is_shifting'))
+                                ->label('Time Shift')
+                                ->disabled(fn ($get) => ! $get('is_shifting'))
                                 ->options(function () {
                                     try {
-                                        $presets = \App\Models\ShiftPreset::active()->get();
+                                        $presets = ShiftPreset::active()->get();
                                         if ($presets->isNotEmpty()) {
                                             return $presets->pluck('name', 'id')->toArray();
                                         }
-                                    } catch (\Throwable $e) {}
+                                    } catch (\Throwable $e) {
+                                    }
 
                                     return [
                                         '1' => '10:00 AM - 06:00 PM',
@@ -194,15 +203,17 @@ class SchedulesTable
 
                                         // Try dynamic ShiftPreset model first
                                         try {
-                                            $preset = \App\Models\ShiftPreset::find($shift);
+                                            $preset = ShiftPreset::find($shift);
                                             if ($preset) {
-                                                $set("first_in", $preset->first_in);
-                                                $set("first_out", $preset->first_out);
-                                                $set("second_in", $preset->second_in);
-                                                $set("second_out", $preset->second_out);
+                                                $set('first_in', $preset->first_in);
+                                                $set('first_out', $preset->first_out);
+                                                $set('second_in', $preset->second_in);
+                                                $set('second_out', $preset->second_out);
+
                                                 return;
                                             }
-                                        } catch (\Throwable $e) {}
+                                        } catch (\Throwable $e) {
+                                        }
 
                                         $shiftMap = [
                                             '1' => ['10:00:00', '18:00:00'],
@@ -218,29 +229,29 @@ class SchedulesTable
                                             '11' => ['06:00:00', '22:00:00'],
                                         ];
                                         $times = $shiftMap[$shift] ?? ['08:00:00', '16:00:00'];
-                                        $set("first_in", $times[0]);
-                                        $set("second_out", $times[1]);
-                                        $set("first_out", null);
-                                        $set("second_in", null);
+                                        $set('first_in', $times[0]);
+                                        $set('second_out', $times[1]);
+                                        $set('first_out', null);
+                                        $set('second_in', null);
                                     }
                                 })
                                 ->columnSpan(1),
-                            DatePicker::make("dtr_date")
-                                ->label("Schedule Date")
+                            DatePicker::make('dtr_date')
+                                ->label('Schedule Date')
                                 ->required(),
-                            TimePicker::make("first_in")
-                                ->label("First In")
+                            TimePicker::make('first_in')
+                                ->label('First In')
                                 ->required(),
-                            TimePicker::make("first_out")
-                                ->label("First Out")
-                                ->hidden(fn($get) => $get('is_shifting'))
+                            TimePicker::make('first_out')
+                                ->label('First Out')
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
-                            TimePicker::make("second_in")
-                                ->label("Second In")
-                                ->hidden(fn($get) => $get('is_shifting'))
+                            TimePicker::make('second_in')
+                                ->label('Second In')
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
-                            TimePicker::make("second_out")
-                                ->label("Second Out")
+                            TimePicker::make('second_out')
+                                ->label('Second Out')
                                 ->required(),
                         ];
                     })

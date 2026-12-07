@@ -2,59 +2,45 @@
 
 namespace App\Livewire;
 
-use App\Models\DeviceLogs;
-use App\Models\DTR as DailyTimeRecord;
-use DB;
-use Illuminate\Support\Facades\Http;
-use Filament\Actions\BulkActionGroup;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache as CacheFacade;
-use Illuminate\Support\Str;
+use App\Helpers\DtrToken;
+use App\Models\ExternalEmployeeSchedule;
+use App\Models\ShiftPreset;
 use Carbon\Carbon;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TimePicker;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\IconSize;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
 use Illuminate\Contracts\Support\Htmlable;
-use Filament\Actions\Action;
-use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Actions\HeaderActionsPosition;
-use App\Models\CustomSchedule;
-use App\Models\ExternalEmployeeSchedule;
-use App\Models\PortalSetting;
-use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Grid;
-use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\TimePicker;
-use Filament\Schemas\Components\Grid as ComponentsGrid;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Support\Enums\IconSize;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Filament\Notifications\Notification;
-use App\Helpers\DtrToken;
+use Illuminate\Support\Facades\Cache as CacheFacade;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
-
+use Livewire\Attributes\On;
 
 class DTRView extends TableWidget
 {
-
-
     protected $listeners = ['applyFilter' => 'ApplyFilter', 'refresh' => '$refresh'];
 
     public int $month;
-    public int $year;
 
+    public int $year;
 
     public function getTableHeading(): string|Htmlable|null
     {
-        return "";
+        return '';
     }
 
     public function getColumnSpan(): int|string|array
@@ -68,8 +54,7 @@ class DTRView extends TableWidget
         $this->year = now()->year;
     }
 
-
-    #[\Livewire\Attributes\On('applyFilter')]
+    #[On('applyFilter')]
     public function ApplyFilter($month, $year)
     {
         $this->month = (int) $month;
@@ -87,12 +72,13 @@ class DTRView extends TableWidget
     {
         $biometric_id = $this->getAuthenticatedUser()?->biometric_id;
 
-        if (!$biometric_id) {
+        if (! $biometric_id) {
             Notification::make()
                 ->title('No Biometric ID')
                 ->body('Your account is not linked to an attendance biometric PIN.')
                 ->warning()
                 ->send();
+
             return;
         }
 
@@ -103,7 +89,7 @@ class DTRView extends TableWidget
             }
 
             $response = Http::timeout(10)->connectTimeout(6)->retry(2, 200)->get(
-                "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?refresh=1&token=" . DtrToken::generate()
+                "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?refresh=1&token=".DtrToken::generate()
             );
 
             if ($response->successful()) {
@@ -124,7 +110,7 @@ class DTRView extends TableWidget
                     ->send();
             }
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("DTR API refresh error for PIN {$biometric_id}: " . $e->getMessage());
+            Log::warning("DTR API refresh error for PIN {$biometric_id}: ".$e->getMessage());
             Notification::make()
                 ->title('Attendance Server Offline')
                 ->body('Unable to connect to the attendance service (host unreachable). Please try again later.')
@@ -179,7 +165,7 @@ class DTRView extends TableWidget
     {
         $biometric_id = $this->getAuthenticatedUser()?->biometric_id;
 
-        if (!$biometric_id) {
+        if (! $biometric_id) {
             return collect([]);
         }
 
@@ -191,9 +177,9 @@ class DTRView extends TableWidget
 
             try {
                 $apiUrl = config('app.dtr_api_url');
-                if (!empty($apiUrl)) {
+                if (! empty($apiUrl)) {
                     $response = Http::timeout(10)->connectTimeout(6)->retry(2, 200)->get(
-                        "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?refresh=1&token=" . DtrToken::generate()
+                        "{$apiUrl}/api/dtr/json/{$biometric_id}/{$this->year}/{$this->month}?refresh=1&token=".DtrToken::generate()
                     );
 
                     if ($response->successful()) {
@@ -203,7 +189,8 @@ class DTRView extends TableWidget
                     }
                 }
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("DTR API connection error for PIN {$biometric_id}: " . $e->getMessage());
+                Log::warning("DTR API connection error for PIN {$biometric_id}: ".$e->getMessage());
+
                 return collect([]);
             }
         }
@@ -211,14 +198,14 @@ class DTRView extends TableWidget
         $dtRecords = collect($dailyRecords)
             ->map(function ($record) {
                 return [
-                    'id'          => $record['dtr_date'],
-                    'dtr_date'    => $record['dtr_date'],
-                    'first_in'    => $record['first_in'],
-                    'first_out'   => $record['first_out'],
-                    'second_in'   => $record['second_in'],
-                    'second_out'  => $record['second_out'],
+                    'id' => $record['dtr_date'],
+                    'dtr_date' => $record['dtr_date'],
+                    'first_in' => $record['first_in'],
+                    'first_out' => $record['first_out'],
+                    'second_in' => $record['second_in'],
+                    'second_out' => $record['second_out'],
                     'has_schedule' => count($record['has_schedule'] ?? []),
-                    'data'        => $record['data'] ?? [],
+                    'data' => $record['data'] ?? [],
                 ];
             })
             ->values();
@@ -236,7 +223,7 @@ class DTRView extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->records(fn() => $this->getDtrRecords())
+            ->records(fn () => $this->getDtrRecords())
             ->columns([
                 TextColumn::make('dtr_date')
                     ->label('Date & Day')
@@ -245,10 +232,11 @@ class DTRView extends TableWidget
                     ->badge()
                     ->color(function ($state) {
                         $day = Carbon::parse($state)->dayOfWeek;
+
                         return in_array($day, [0, 6]) ? 'warning' : 'gray';
                     })
                     ->formatStateUsing(function ($state) {
-                        return Carbon::parse($state)->format('d M') . ' (' . Carbon::parse($state)->format('D') . ')';
+                        return Carbon::parse($state)->format('d M').' ('.Carbon::parse($state)->format('D').')';
                     }),
 
                 TextColumn::make('first_in')
@@ -257,7 +245,9 @@ class DTRView extends TableWidget
                     ->sortable()
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -271,7 +261,9 @@ class DTRView extends TableWidget
                     ->sortable()
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -285,7 +277,9 @@ class DTRView extends TableWidget
                     ->sortable()
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -299,7 +293,9 @@ class DTRView extends TableWidget
                     ->sortable()
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (!$state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
                             return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
@@ -309,44 +305,45 @@ class DTRView extends TableWidget
 
                 IconColumn::make('has_schedule')
                     ->label('Schedule')
-                    ->tooltip(fn($state): ?string => $state ? 'Schedule is plotted.' : 'No schedule plotted for this day; punches will not be shown on printed DTR.')
-                    ->icon(fn($state): ?string => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
-                    ->color(fn($state): ?string => $state ? 'success' : 'danger')
+                    ->tooltip(fn ($state): ?string => $state ? 'Schedule is plotted.' : 'No schedule plotted for this day; punches will not be shown on printed DTR.')
+                    ->icon(fn ($state): ?string => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
+                    ->color(fn ($state): ?string => $state ? 'success' : 'danger')
                     ->size(IconSize::Small),
             ])
             ->filters([
-                Filter::make("dtr_date_filter")
+                Filter::make('dtr_date_filter')
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
                         if ($data['selected_date'] ?? null) {
-                            $indicators[] = 'Date: ' . Carbon::parse($data['selected_date'])->toFormattedDateString();
+                            $indicators[] = 'Date: '.Carbon::parse($data['selected_date'])->toFormattedDateString();
                         }
+
                         return $indicators;
                     })
                     ->schema([
-                        DatePicker::make("selected_date")
-                            ->label("Filter Specific Date")
+                        DatePicker::make('selected_date')
+                            ->label('Filter Specific Date')
                             ->live(),
-                    ])
+                    ]),
             ])
             ->emptyStateHeading('No Attendance Records Found')
             ->emptyStateDescription('No punches have been recorded for this period yet. If you have punched on a terminal, click "Refresh Punches".')
             ->emptyStateIcon('heroicon-o-calendar-days')
             ->headerActions([
-                Action::make("Refresh_DTR")
-                    ->label("Refresh Punches")
-                    ->color("gray")
+                Action::make('Refresh_DTR')
+                    ->label('Refresh Punches')
+                    ->color('gray')
                     ->icon(Heroicon::ArrowPath)
-                    ->action(fn() => $this->refreshDtr()),
-                Action::make("Print_DTR")
-                    ->label("Print Official DTR")
-                    ->color("primary")
+                    ->action(fn () => $this->refreshDtr()),
+                Action::make('Print_DTR')
+                    ->label('Print Official DTR')
+                    ->color('primary')
                     ->icon(Heroicon::Printer)
-                    ->hidden(fn() => $this->getDtrRecords()->count() == 0)
+                    ->hidden(fn () => $this->getDtrRecords()->count() == 0)
                     ->action(function () {
                         $token = Str::random(16);
 
-                        CacheFacade::put('dtr_download_' . $token, [
+                        CacheFacade::put('dtr_download_'.$token, [
                             'biometric_id' => $this->getAuthenticatedUser()?->biometric_id,
                             'year' => $this->year,
                             'month' => $this->month,
@@ -361,16 +358,18 @@ class DTRView extends TableWidget
                 Action::make('view_logs')
                     ->label(function ($record) {
                         $count = count($record['data'] ?? []);
+
                         return $count > 0 ? "Logs ({$count})" : 'Logs';
                     })
                     ->icon(Heroicon::DocumentText)
                     ->color(function ($record): string {
                         $count = count($record['data'] ?? []);
+
                         return $count > 0 ? 'success' : 'gray';
                     })
-                    ->modalHeading(fn($record) => 'Device Logs' . (!empty($record['dtr_date']) ? ' - ' . Carbon::parse($record['dtr_date'])->format('M d, Y') : ''))
+                    ->modalHeading(fn ($record) => 'Device Logs'.(! empty($record['dtr_date']) ? ' - '.Carbon::parse($record['dtr_date'])->format('M d, Y') : ''))
                     ->modalSubmitAction(false)
-                    ->modalContent(fn($record) => view('filament.modals.dtr-logs', [
+                    ->modalContent(fn ($record) => view('filament.modals.dtr-logs', [
                         'logs' => collect($record['data'] ?? []),
                         'date' => $record['dtr_date'] ?? null,
                     ])),
@@ -381,12 +380,13 @@ class DTRView extends TableWidget
                     ->modalHeading('Manage Schedule')
                     ->modalSubmitActionLabel('Save')
                     ->mountUsing(function ($form, $record) {
-                        if (!$record) {
+                        if (! $record) {
                             Notification::make()
                                 ->title('Attendance Record Unavailable')
                                 ->body('Could not load details for this day. Please refresh punches and try again.')
                                 ->warning()
                                 ->send();
+
                             return;
                         }
 
@@ -414,14 +414,15 @@ class DTRView extends TableWidget
                                 ->columnSpan(1),
                             Select::make('time_shift')
                                 ->label('Time Shift')
-                                ->disabled(fn($get) => !$get('is_shifting'))
+                                ->disabled(fn ($get) => ! $get('is_shifting'))
                                 ->options(function () {
                                     try {
-                                        $presets = \App\Models\ShiftPreset::active()->get();
+                                        $presets = ShiftPreset::active()->get();
                                         if ($presets->isNotEmpty()) {
                                             return $presets->pluck('name', 'id')->toArray();
                                         }
-                                    } catch (\Throwable $e) {}
+                                    } catch (\Throwable $e) {
+                                    }
 
                                     return [
                                         '1' => '10:00 AM - 06:00 PM',
@@ -444,15 +445,17 @@ class DTRView extends TableWidget
 
                                         // Try dynamic ShiftPreset model first
                                         try {
-                                            $preset = \App\Models\ShiftPreset::find($shift);
+                                            $preset = ShiftPreset::find($shift);
                                             if ($preset) {
                                                 $set('first_in', $preset->first_in);
                                                 $set('first_out', $preset->first_out);
                                                 $set('second_in', $preset->second_in);
                                                 $set('second_out', $preset->second_out);
+
                                                 return;
                                             }
-                                        } catch (\Throwable $e) {}
+                                        } catch (\Throwable $e) {
+                                        }
 
                                         $shiftMap = [
                                             '1' => ['10:00:00', '18:00:00'],
@@ -483,11 +486,11 @@ class DTRView extends TableWidget
                                 ->required(),
                             TimePicker::make('first_out')
                                 ->label('First Out')
-                                ->hidden(fn($get) => $get('is_shifting'))
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
                             TimePicker::make('second_in')
                                 ->label('Second In')
-                                ->hidden(fn($get) => $get('is_shifting'))
+                                ->hidden(fn ($get) => $get('is_shifting'))
                                 ->required(),
                             TimePicker::make('second_out')
                                 ->label('Second Out')

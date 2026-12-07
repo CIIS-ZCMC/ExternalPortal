@@ -3,18 +3,18 @@
 namespace App\Filament\Pages;
 
 use App\Models\ExternalEmployees;
-use Filament\Pages\Page;
 use BackedEnum;
-use Filament\Support\Icons\Heroicon;
-use Illuminate\Contracts\Support\Htmlable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Schemas\Components\Group;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
@@ -200,17 +200,18 @@ class MyAccount extends Page implements HasForms
     {
         $user = ExternalEmployees::where('id', Auth::guard('external')->user()->id);
 
-        if (!empty($this->state['current_password']) || !empty($this->state['new_password'])) {
+        if (! empty($this->state['current_password']) || ! empty($this->state['new_password'])) {
             if (empty($this->state['current_password'])) {
                 Notification::make()
                     ->title('Current Password Required')
                     ->danger()
                     ->body('Please provide your current password to authorize a password change.')
                     ->send();
+
                 return;
             }
 
-            if (!Hash::check($this->state['current_password'], $user->first()->password)) {
+            if (! Hash::check($this->state['current_password'], $user->first()->password)) {
                 Notification::make()
                     ->title('Incorrect Current Password')
                     ->danger()
@@ -220,6 +221,7 @@ class MyAccount extends Page implements HasForms
                 $this->state['current_password'] = '';
                 $this->state['new_password'] = '';
                 $this->state['new_password_confirmation'] = '';
+
                 return;
             }
 
@@ -229,6 +231,7 @@ class MyAccount extends Page implements HasForms
                     ->danger()
                     ->body('Your new password must be at least 6 characters long.')
                     ->send();
+
                 return;
             }
 
@@ -238,6 +241,7 @@ class MyAccount extends Page implements HasForms
                     ->danger()
                     ->body('The new password confirmation does not match.')
                     ->send();
+
                 return;
             }
 

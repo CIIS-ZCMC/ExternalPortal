@@ -19,7 +19,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-use App\Http\Middleware\AuthCheckMiddleWare;
 
 class PortalPanelProvider extends PanelProvider
 {
@@ -29,18 +28,18 @@ class PortalPanelProvider extends PanelProvider
             ->default()
             ->id('portal')
             ->path('portal')
-            ->login(fn() => redirect()->route('login'))
+            ->login(fn () => redirect()->route('login'))
 
             ->colors([
                 'primary' => Color::Green,
             ])
-            ->brandLogo(fn() => view('filament.adminLogo'))
-            ->authGuard("external")
+            ->brandLogo(fn () => view('filament.adminLogo'))
+            ->authGuard('external')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 // Dashboard::class,
-                DTR::class
+                DTR::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

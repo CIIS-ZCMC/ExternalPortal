@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ShiftPreset extends Model
 {
     protected $connection = 'external_employees';
+
     protected $table = 'shift_presets';
 
     protected $fillable = [
@@ -27,8 +28,8 @@ class ShiftPreset extends Model
 
     protected $casts = [
         'is_shifting' => 'boolean',
-        'is_active'   => 'boolean',
-        'sort_order'  => 'integer',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     /**

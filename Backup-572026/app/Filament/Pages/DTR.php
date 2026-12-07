@@ -2,30 +2,20 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Actions\Action;
-use Filament\Pages\Page;
-use BackedEnum;
-use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Contracts\Support\Htmlable;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Concerns\InteractsWithTable;
-use App\Models\DTR as DailyTimeRecord;
-use Illuminate\Database\Eloquent\Builder;
-use Filament\Tables\Columns\TextColumn;
-use Carbon\Carbon;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Group;
-use Filament\Forms\Components\Select;
-use Filament\Schemas\Components\Group as ComponentsGroup;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Table;
-use App\Livewire\FilterWidget;
 use App\Livewire\DTRView;
+use App\Livewire\FilterWidget;
+use BackedEnum;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Auth;
 
 class DTR extends Page implements HasTable
 {
     use InteractsWithTable;
+
     protected string $view = 'filament.pages.d-t-r';
 
     protected static ?string $title = 'My Daily Time Record';
@@ -35,7 +25,6 @@ class DTR extends Page implements HasTable
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
 
     protected static ?int $navigationSort = 1;
-
 
     public function getSubheading(): string|Htmlable|null
     {

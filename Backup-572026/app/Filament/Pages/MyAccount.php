@@ -3,24 +3,25 @@
 namespace App\Filament\Pages;
 
 use App\Models\ExternalEmployees;
-use Filament\Pages\Page;
 use BackedEnum;
-use Filament\Support\Icons\Heroicon;
-use Illuminate\Contracts\Support\Htmlable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Schemas\Components\Group;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class MyAccount extends Page implements HasForms
 {
     use InteractsWithForms;
+
     protected string $view = 'filament.pages.my-account';
 
     protected static ?string $title = 'My Account';
@@ -32,18 +33,18 @@ class MyAccount extends Page implements HasForms
     protected static ?int $navigationSort = 3;
 
     public $state = [
-        'username' => "",
-        'new_password' => "",
-        'current_password' => "",
-        'first_name' => "",
-        'last_name' => "",
-        'middle_name' => "",
-        'email' => "",
-        'contact_number' => "",
-        'address' => "",
-        'agency' => "",
-        'position' => "",
-        'biometric_id' => "",
+        'username' => '',
+        'new_password' => '',
+        'current_password' => '',
+        'first_name' => '',
+        'last_name' => '',
+        'middle_name' => '',
+        'email' => '',
+        'contact_number' => '',
+        'address' => '',
+        'agency' => '',
+        'position' => '',
+        'biometric_id' => '',
     ];
 
     public function mount()
@@ -51,8 +52,8 @@ class MyAccount extends Page implements HasForms
 
         $this->state = [
             'username' => Auth::guard('external')->user()->username,
-            'new_password' => "",
-            'current_password' => "",
+            'new_password' => '',
+            'current_password' => '',
             'first_name' => Auth::guard('external')->user()->first_name,
             'last_name' => Auth::guard('external')->user()->last_name,
             'middle_name' => Auth::guard('external')->user()->middle_name,
@@ -64,7 +65,6 @@ class MyAccount extends Page implements HasForms
             'biometric_id' => Auth::guard('external')->user()->biometric_id,
         ];
     }
-
 
     public function getSubheading(): string|Htmlable|null
     {
@@ -86,11 +86,11 @@ class MyAccount extends Page implements HasForms
     {
         return [
             Group::make([
-                Section::make("Personal Information")
+                Section::make('Personal Information')
                     ->description('Manage Personal Information')
                     ->schema([
                         TextInput::make('biometric_id')
-                            ->label("Biometric ID")
+                            ->label('Biometric ID')
                             ->required()
                             ->disabled()
                             ->columnSpan(3)
@@ -129,7 +129,7 @@ class MyAccount extends Page implements HasForms
 
                     ])
                     ->columns(3),
-                Section::make("Account Information")
+                Section::make('Account Information')
                     ->description('Manage Account Information')
                     ->schema([
 
@@ -144,13 +144,10 @@ class MyAccount extends Page implements HasForms
                             ->password()
                             ->maxLength(255),
 
-
                     ])
                     ->columns(3),
 
-
-
-            ])->columnSpanFull()
+            ])->columnSpanFull(),
         ];
     }
 
@@ -162,11 +159,11 @@ class MyAccount extends Page implements HasForms
     public function updateProfile()
     {
         $user = ExternalEmployees::where('id', Auth::guard('external')->user()->id);
-        if (!empty($this->state['current_password']) && !empty($this->state['new_password'])) {
+        if (! empty($this->state['current_password']) && ! empty($this->state['new_password'])) {
 
             if (Hash::check($this->state['current_password'], $user->first()->password)) {
                 $user->update([
-                    'password' => Hash::make($this->state['new_password'])
+                    'password' => Hash::make($this->state['new_password']),
                 ]);
             } else {
                 Notification::make()
@@ -175,8 +172,9 @@ class MyAccount extends Page implements HasForms
                     ->body('Your current password is incorrect.')
                     ->send();
 
-                $this->state['current_password'] = "";
-                $this->state['new_password'] = "";
+                $this->state['current_password'] = '';
+                $this->state['new_password'] = '';
+
                 return;
             }
         }
@@ -192,7 +190,7 @@ class MyAccount extends Page implements HasForms
             ->success()
             ->body('Your profile has been updated successfully.')
             ->send();
-        $this->state['current_password'] = "";
-        $this->state['new_password'] = "";
+        $this->state['current_password'] = '';
+        $this->state['new_password'] = '';
     }
 }

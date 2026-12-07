@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('external_employee_id')->nullable();
             $table->string('month')->nullable();
             $table->string('year')->nullable();
-            $table->string('schedule_type')->nullable()->comment("normal, shifting, custom");
+            $table->string('schedule_type')->nullable()->comment('normal, shifting, custom');
             $table->timestamps();
         });
     }

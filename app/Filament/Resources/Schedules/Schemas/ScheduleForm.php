@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Schedules\Schemas;
 
+use App\Models\ShiftPreset;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -21,8 +21,8 @@ class ScheduleForm
 
             ->components([
 
-                Section::make("Plot Schedule")
-                    ->description("Define the shift hours to accurately align with Daily Time Records (DTR).")
+                Section::make('Plot Schedule')
+                    ->description('Define the shift hours to accurately align with Daily Time Records (DTR).')
                     ->icon(Heroicon::Calendar)
                     ->components([
                         Repeater::make('schedule_4entries')
@@ -52,19 +52,20 @@ class ScheduleForm
                             })
                             ->schema([
                                 Checkbox::make('is_shifting')
-                                    ->label("Is Shifting")
+                                    ->label('Is Shifting')
                                     ->live()
                                     ->columnSpan(1),
                                 Select::make('time_shift')
-                                    ->label("Time Shift")
-                                    ->disabled(fn($get) => !$get('is_shifting'))
+                                    ->label('Time Shift')
+                                    ->disabled(fn ($get) => ! $get('is_shifting'))
                                     ->options(function () {
                                         try {
-                                            $presets = \App\Models\ShiftPreset::active()->get();
+                                            $presets = ShiftPreset::active()->get();
                                             if ($presets->isNotEmpty()) {
                                                 return $presets->pluck('name', 'id')->toArray();
                                             }
-                                        } catch (\Throwable $e) {}
+                                        } catch (\Throwable $e) {
+                                        }
 
                                         return [
                                             '1' => '10:00 AM - 06:00 PM',
@@ -87,15 +88,17 @@ class ScheduleForm
 
                                             // Try dynamic ShiftPreset model first
                                             try {
-                                                $preset = \App\Models\ShiftPreset::find($shift);
+                                                $preset = ShiftPreset::find($shift);
                                                 if ($preset) {
-                                                    $set("first_in", $preset->first_in);
-                                                    $set("first_out", $preset->first_out);
-                                                    $set("second_in", $preset->second_in);
-                                                    $set("second_out", $preset->second_out);
+                                                    $set('first_in', $preset->first_in);
+                                                    $set('first_out', $preset->first_out);
+                                                    $set('second_in', $preset->second_in);
+                                                    $set('second_out', $preset->second_out);
+
                                                     return;
                                                 }
-                                            } catch (\Throwable $e) {}
+                                            } catch (\Throwable $e) {
+                                            }
 
                                             $shiftMap = [
                                                 '1' => ['10:00:00', '18:00:00'],
@@ -111,48 +114,48 @@ class ScheduleForm
                                                 '11' => ['06:00:00', '22:00:00'],
                                             ];
                                             $times = $shiftMap[$shift] ?? ['08:00:00', '16:00:00'];
-                                            $set("first_in", $times[0]);
-                                            $set("second_out", $times[1]);
-                                            $set("first_out", null);
-                                            $set("second_in", null);
+                                            $set('first_in', $times[0]);
+                                            $set('second_out', $times[1]);
+                                            $set('first_out', null);
+                                            $set('second_in', null);
                                         }
                                     })
                                     ->columnSpan(1),
                                 Checkbox::make('is_normal')
-                                    ->label("Is Normal")
-                                    ->disabled(fn($get) => $get('is_shifting'))
+                                    ->label('Is Normal')
+                                    ->disabled(fn ($get) => $get('is_shifting'))
                                     ->live()
                                     ->afterStateUpdated(function ($set, $get) {
                                         if ($get('is_normal')) {
-                                            $set("first_in", "08:00:00");
-                                            $set("first_out", "12:00:00");
-                                            $set("second_in", "13:00:00");
-                                            $set("second_out", "17:00:00");
+                                            $set('first_in', '08:00:00');
+                                            $set('first_out', '12:00:00');
+                                            $set('second_in', '13:00:00');
+                                            $set('second_out', '17:00:00');
                                         } else {
-                                            $set("first_in", null);
-                                            $set("first_out", null);
-                                            $set("second_in", null);
-                                            $set("second_out", null);
+                                            $set('first_in', null);
+                                            $set('first_out', null);
+                                            $set('second_in', null);
+                                            $set('second_out', null);
                                         }
                                     })
                                     ->columnSpan(1),
-                                DatePicker::make("dtr_date")
-                                    ->label("Schedule Date")
+                                DatePicker::make('dtr_date')
+                                    ->label('Schedule Date')
                                     ->required(),
-                                TimePicker::make("first_in")
-                                    ->label("First In")
+                                TimePicker::make('first_in')
+                                    ->label('First In')
                                     ->required(),
-                                TimePicker::make("first_out")
-                                    ->label("First Out")
-                                    ->hidden(fn($get) => $get('is_shifting'))
+                                TimePicker::make('first_out')
+                                    ->label('First Out')
+                                    ->hidden(fn ($get) => $get('is_shifting'))
                                     ->required(),
-                                TimePicker::make("second_in")
-                                    ->label("Second In")
-                                    ->hidden(fn($get) => $get('is_shifting'))
+                                TimePicker::make('second_in')
+                                    ->label('Second In')
+                                    ->hidden(fn ($get) => $get('is_shifting'))
 
                                     ->required(),
-                                TimePicker::make("second_out")
-                                    ->label("Second Out")
+                                TimePicker::make('second_out')
+                                    ->label('Second Out')
                                     ->required(),
 
                             ])
@@ -161,7 +164,7 @@ class ScheduleForm
                             ->required(),
 
                     ])
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 }

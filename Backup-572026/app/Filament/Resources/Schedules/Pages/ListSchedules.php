@@ -10,8 +10,11 @@ use Filament\Resources\Pages\ListRecords;
 class ListSchedules extends ListRecords
 {
     protected static string $resource = ScheduleResource::class;
+
     protected $listeners = ['applyFilter' => 'ApplyFilter'];
+
     public int $month;
+
     public int $year;
 
     public function mount(): void
@@ -19,7 +22,6 @@ class ListSchedules extends ListRecords
         $this->month = now()->month;
         $this->year = now()->year;
     }
-
 
     public function ApplyFilter($month, $year)
     {
@@ -31,7 +33,7 @@ class ListSchedules extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label("Plot New Schedule")
+                ->label('Plot New Schedule')
                 ->icon('heroicon-o-plus'),
         ];
     }

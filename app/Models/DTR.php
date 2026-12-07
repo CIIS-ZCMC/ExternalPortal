@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class DTR extends Model
 {
-    protected $table = "daily_time_records";
+    protected $table = 'daily_time_records';
 }

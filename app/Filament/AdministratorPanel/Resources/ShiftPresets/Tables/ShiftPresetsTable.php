@@ -2,6 +2,7 @@
 
 namespace App\Filament\AdministratorPanel\Resources\ShiftPresets\Tables;
 
+use Carbon\Carbon;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\ColorColumn;
@@ -39,9 +40,11 @@ class ShiftPresetsTable
                     ->label('Time In')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (! $state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }
@@ -51,9 +54,11 @@ class ShiftPresetsTable
                     ->label('Time Out')
                     ->fontFamily('mono')
                     ->formatStateUsing(function ($state) {
-                        if (! $state) return '--:--';
+                        if (! $state) {
+                            return '--:--';
+                        }
                         try {
-                            return \Carbon\Carbon::parse($state)->format('h:i A');
+                            return Carbon::parse($state)->format('h:i A');
                         } catch (\Throwable $e) {
                             return $state;
                         }

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\ExternalEmployees;
 use App\Models\Administrator;
+use App\Models\ExternalEmployees;
 use App\Models\User;
 use App\Services\GAuthClientService;
 use Illuminate\Http\Request;
@@ -83,7 +83,7 @@ class TwoFactorLoginController extends Controller
         // 2. Handle Lockout (5 failed attempts -> 15 min lock)
         if ($result['is_locked'] ?? false) {
             $lockMsg = 'Your account is temporarily locked due to excessive failed attempts.';
-            if (!empty($result['locked_until'])) {
+            if (! empty($result['locked_until'])) {
                 $lockMsg .= " Please try again after {$result['locked_until']}.";
             } else {
                 $lockMsg .= ' Please try again in 15 minutes.';

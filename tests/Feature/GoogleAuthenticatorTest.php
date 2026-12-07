@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ExternalEmployees;
-use App\Services\GAuthClientService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +14,7 @@ class GoogleAuthenticatorTest extends TestCase
     {
         parent::setUp();
 
-        if (!Schema::hasTable('external_employees')) {
+        if (! Schema::hasTable('external_employees')) {
             Schema::create('external_employees', function ($table) {
                 $table->id();
                 $table->string('username')->nullable();
@@ -50,9 +48,9 @@ class GoogleAuthenticatorTest extends TestCase
     public function test_login_proceeds_directly_when_2fa_is_disabled()
     {
         $employee = ExternalEmployees::create([
-            'username' => 'test_user_direct_' . time(),
+            'username' => 'test_user_direct_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'direct_' . time() . '@example.com',
+            'email' => 'direct_'.time().'@example.com',
             'first_name' => 'John',
             'last_name' => 'Doe',
             'contact_number' => '09123456789',
@@ -76,9 +74,9 @@ class GoogleAuthenticatorTest extends TestCase
     public function test_login_intercepts_and_redirects_to_2fa_challenge_when_2fa_is_enabled()
     {
         $employee = ExternalEmployees::create([
-            'username' => 'test_user_2fa_' . time(),
+            'username' => 'test_user_2fa_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'twofa_' . time() . '@example.com',
+            'email' => 'twofa_'.time().'@example.com',
             'first_name' => 'Jane',
             'last_name' => 'Doe',
             'contact_number' => '09123456780',
@@ -107,9 +105,9 @@ class GoogleAuthenticatorTest extends TestCase
     public function test_two_factor_challenge_page_renders_with_pending_session()
     {
         $employee = ExternalEmployees::create([
-            'username' => 'test_render_' . time(),
+            'username' => 'test_render_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'render_' . time() . '@example.com',
+            'email' => 'render_'.time().'@example.com',
             'first_name' => 'Maria',
             'last_name' => 'Santos',
             'contact_number' => '09123456781',
@@ -146,9 +144,9 @@ class GoogleAuthenticatorTest extends TestCase
         ]);
 
         $employee = ExternalEmployees::create([
-            'username' => 'test_invalid_' . time(),
+            'username' => 'test_invalid_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'invalid_' . time() . '@example.com',
+            'email' => 'invalid_'.time().'@example.com',
             'first_name' => 'Carlos',
             'last_name' => 'Reyes',
             'contact_number' => '09123456782',
@@ -182,9 +180,9 @@ class GoogleAuthenticatorTest extends TestCase
         ]);
 
         $employee = ExternalEmployees::create([
-            'username' => 'test_valid_' . time(),
+            'username' => 'test_valid_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'valid_' . time() . '@example.com',
+            'email' => 'valid_'.time().'@example.com',
             'first_name' => 'Pedro',
             'last_name' => 'Penduko',
             'contact_number' => '09123456783',
@@ -230,9 +228,9 @@ class GoogleAuthenticatorTest extends TestCase
         ]);
 
         $employee = ExternalEmployees::create([
-            'username' => 'test_settings_' . time(),
+            'username' => 'test_settings_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'settings_' . time() . '@example.com',
+            'email' => 'settings_'.time().'@example.com',
             'first_name' => 'Ana',
             'last_name' => 'Lim',
             'contact_number' => '09123456784',
@@ -291,9 +289,9 @@ class GoogleAuthenticatorTest extends TestCase
         ]);
 
         $employee = ExternalEmployees::create([
-            'username' => 'test_locked_' . time(),
+            'username' => 'test_locked_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'locked_' . time() . '@example.com',
+            'email' => 'locked_'.time().'@example.com',
             'first_name' => 'Locke',
             'last_name' => 'Cole',
             'contact_number' => '09123456785',
@@ -328,9 +326,9 @@ class GoogleAuthenticatorTest extends TestCase
         ]);
 
         $employee = ExternalEmployees::create([
-            'username' => 'test_recovery_' . time(),
+            'username' => 'test_recovery_'.time(),
             'password' => Hash::make('password123'),
-            'email' => 'recovery_' . time() . '@example.com',
+            'email' => 'recovery_'.time().'@example.com',
             'first_name' => 'Terra',
             'last_name' => 'Branford',
             'contact_number' => '09123456786',

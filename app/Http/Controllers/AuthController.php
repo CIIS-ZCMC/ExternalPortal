@@ -2,43 +2,48 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Models\Administrator;
 use App\Models\ExternalEmployees;
 use Carbon\Carbon;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
     public function ValidateLogin($redirect)
     {
-        $adminAccounts = json_decode(file_get_contents(base_path("Admin_Accounts.json")));
+        $adminAccounts = json_decode(file_get_contents(base_path('Admin_Accounts.json')));
 
-        if (!session()->has("admin_user")) {
-            if (request()->has("employeeId")) {
+        if (! session()->has('admin_user')) {
+            if (request()->has('employeeId')) {
 
-                if (in_array(request("employeeId"), $adminAccounts->admin_accounts)) {
-                    session()->put("admin_user", true);
-                    session()->forget("error");
+                if (in_array(request('employeeId'), $adminAccounts->admin_accounts)) {
+                    session()->put('admin_user', true);
+                    session()->forget('error');
+
                     return true;
                 }
-                session()->put("error", "Access Denied");
+                session()->put('error', 'Access Denied');
+
                 return false;
             }
         }
     }
+
     public function loginPage()
     {
-        if (Auth::guard("external")->check()) {
-            return redirect("/portal");
+        if (Auth::guard('external')->check()) {
+            return redirect('/portal');
         }
-        return view("Login");
+
+        return view('Login');
     }
 
     public function forgotPasswordPage()
     {
-        return view("ForgotPassword");
+        return view('ForgotPassword');
     }
 
     public function resetPasswordPage(Request $request)
@@ -51,9 +56,7 @@ class AuthController extends Controller
                 abort(419);
             }
 
-
-
-            return view("ResetPassword", ["email" => $data["email"]]);
+            return view('ResetPassword', ['email' => $data['email']]);
         } catch (DecryptException $th) {
             abort(404);
         }
@@ -62,42 +65,43 @@ class AuthController extends Controller
     public function savePassword(Request $request)
     {
 
-
         $email = $request->email;
         $password = $request->password;
-        $user = ExternalEmployees::firstWhere("email", $email);
+        $user = ExternalEmployees::firstWhere('email', $email);
 
         $user->update([
-            "password" => Hash::make($password)
+            'password' => Hash::make($password),
         ]);
 
-        return redirect()->route("portal.successful", ['is_password_changed' => true]);
+        return redirect()->route('portal.successful', ['is_password_changed' => true]);
     }
-
 
     public function adminLogin()
     {
-        if (session()->has("admin_user")) {
-            return redirect("/admin/users-lists");
+        if (session()->has('admin_user')) {
+            return redirect('/admin/users-lists');
         }
-        return view("AdminLogin");
+
+        return view('AdminLogin');
     }
 
     public function AdminSignin(Request $request)
     {
-        $validate = $this->ValidateLogin("admin.login");
+        $validate = $this->ValidateLogin('admin.login');
 
         if ($validate) {
-            session()->put("admin_user", true);
+            session()->put('admin_user', true);
+
             return redirect('admin/users-lists');
         }
-        return redirect()->route("admin.login")->with("error", "Invalid Employee ID");
+
+        return redirect()->route('admin.login')->with('error', 'Invalid Employee ID');
     }
 
     public function registerPage()
     {
-        $email = "";
-        if (request()->has("email_address")) {
+        $email = '';
+        if (request()->has('email_address')) {
             $email = request()->email_address;
         }
 
@@ -139,23 +143,23 @@ class AuthController extends Controller
             'Other Government Agency',
         ];
 
-        $normalizedPrefilled = array_map(fn($item) => strtolower(trim($item)), $prefilledAgencies);
+        $normalizedPrefilled = array_map(fn ($item) => strtolower(trim($item)), $prefilledAgencies);
 
         $uniqueAgencies = ExternalEmployees::select('agency')
             ->distinct()
             ->whereNotNull('agency')
             ->where('agency', '!=', '')
             ->pluck('agency')
-            ->map(fn($item) => trim($item))
-            ->filter(fn($agency) => !empty($agency) && !in_array(strtolower($agency), $normalizedPrefilled))
+            ->map(fn ($item) => trim($item))
+            ->filter(fn ($agency) => ! empty($agency) && ! in_array(strtolower($agency), $normalizedPrefilled))
             ->unique()
             ->sort()
             ->values()
             ->toArray();
 
-        return view("Register", [
-            "email" => $email,
-            "uniqueAgencies" => $uniqueAgencies,
+        return view('Register', [
+            'email' => $email,
+            'uniqueAgencies' => $uniqueAgencies,
         ]);
     }
 
@@ -163,11 +167,11 @@ class AuthController extends Controller
     {
         $credentials = $request->only('username', 'password');
 
-        if (Auth::guard("external")->validate($credentials)) {
+        if (Auth::guard('external')->validate($credentials)) {
             $user = ExternalEmployees::where('username', $credentials['username'])->first();
 
             if ($user && is_null($user->email_verified_at)) {
-                return redirect()->route("portal.login")->with("error", "Your email address has not been verified yet. Please check your email to verify your account before logging in.");
+                return redirect()->route('portal.login')->with('error', 'Your email address has not been verified yet. Please check your email to verify your account before logging in.');
             }
 
             // Check if Google Authenticator 2FA is active
@@ -181,14 +185,14 @@ class AuthController extends Controller
                 return redirect()->route('2fa.challenge');
             }
 
-            Auth::guard("external")->login($user, $request->boolean('remember'));
+            Auth::guard('external')->login($user, $request->boolean('remember'));
             $request->session()->regenerate();
 
             return redirect('/portal');
         }
 
-        if (Auth::guard("administrator")->validate($credentials)) {
-            $admin = \App\Models\Administrator::where('username', $credentials['username'])->first();
+        if (Auth::guard('administrator')->validate($credentials)) {
+            $admin = Administrator::where('username', $credentials['username'])->first();
 
             if ($admin && ($admin->is_2fa_enabled ?? false)) {
                 session([
@@ -200,13 +204,13 @@ class AuthController extends Controller
                 return redirect()->route('2fa.challenge');
             }
 
-            Auth::guard("administrator")->login($admin, $request->boolean('remember'));
+            Auth::guard('administrator')->login($admin, $request->boolean('remember'));
             $request->session()->regenerate();
 
-            return redirect("/administratorPanel");
+            return redirect('/administratorPanel');
         }
 
-        return redirect()->route("portal.login")->with("error", "Invalid username or password");
+        return redirect()->route('portal.login')->with('error', 'Invalid username or password');
     }
 
     public function SaveUser($user, $isVerified = false)
@@ -261,39 +265,39 @@ class AuthController extends Controller
             'password' => 'required|string|min:4|confirmed',
         ]);
 
-        $isGoogle = $request->has("email_address") && !empty($request->get("email_address"));
+        $isGoogle = $request->has('email_address') && ! empty($request->get('email_address'));
 
         // Save directly to external_employees table
         $employee = $this->SaveUser($request->all(), $isGoogle);
 
         if ($isGoogle) {
-            return redirect()->route("portal.successful", ["biometric_id" => $employee->biometric_id]);
+            return redirect()->route('portal.successful', ['biometric_id' => $employee->biometric_id]);
         }
 
-        session()->put("user", $employee->toArray());
+        session()->put('user', $employee->toArray());
 
-        return redirect()->route("portal.sendConfirmation");
+        return redirect()->route('portal.sendConfirmation');
     }
 
     public function activate(Request $request)
     {
-        if (!$request->has('data')) {
-            return redirect()->route("portal.expire");
+        if (! $request->has('data')) {
+            return redirect()->route('portal.expire');
         }
 
         try {
             $data = decrypt($request->data);
         } catch (\Throwable $th) {
-            return redirect()->route("portal.expire");
+            return redirect()->route('portal.expire');
         }
 
         $employee = null;
 
         if (is_array($data)) {
-            if (!empty($data['id'])) {
+            if (! empty($data['id'])) {
                 $employee = ExternalEmployees::find($data['id']);
             }
-            if (!$employee && !empty($data['email'])) {
+            if (! $employee && ! empty($data['email'])) {
                 $employee = ExternalEmployees::where('email', $data['email'])->first();
             }
         } elseif (is_numeric($data)) {
@@ -302,8 +306,8 @@ class AuthController extends Controller
             $employee = ExternalEmployees::where('email', $data)->first();
         }
 
-        if (!$employee) {
-            return redirect()->route("portal.expire");
+        if (! $employee) {
+            return redirect()->route('portal.expire');
         }
 
         // Do NOT create/save user, simply mark the email_verified_at date
@@ -313,32 +317,33 @@ class AuthController extends Controller
             ]);
         }
 
-        return redirect()->route("portal.AccountActivated", ["biometric_id" => $employee->biometric_id]);
+        return redirect()->route('portal.AccountActivated', ['biometric_id' => $employee->biometric_id]);
     }
 
     public function AccountActivated(Request $request)
     {
-        session()->forget("user");
-        return view("AccountActivated", ["biometric_id" => $request->biometric_id]);
+        session()->forget('user');
+
+        return view('AccountActivated', ['biometric_id' => $request->biometric_id]);
     }
 
     public function checkEmail()
     {
-        $user = session()->get("user");
-        if (!$user) {
-            return redirect()->route("portal.login");
+        $user = session()->get('user');
+        if (! $user) {
+            return redirect()->route('portal.login');
         }
-        return view("CheckEmail", ['user' => $user]);
-    }
 
+        return view('CheckEmail', ['user' => $user]);
+    }
 
     public function expire()
     {
-        return view("Expire");
+        return view('Expire');
     }
 
     public function successful(Request $request)
     {
-        return view("Successful", ["biometric_id" => $request->biometric_id]);
+        return view('Successful', ['biometric_id' => $request->biometric_id]);
     }
 }

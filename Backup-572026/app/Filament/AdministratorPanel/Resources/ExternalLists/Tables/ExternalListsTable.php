@@ -3,16 +3,15 @@
 namespace App\Filament\AdministratorPanel\Resources\ExternalLists\Tables;
 
 use App\Filament\AdministratorPanel\Pages\ViewSchedule;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
 use App\Models\DTR;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Select;
 use Filament\Support\Enums\Alignment;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\RecordActionsPosition;
+use Filament\Tables\Table;
 
 class ExternalListsTable
 {
@@ -21,79 +20,81 @@ class ExternalListsTable
         return $table
             ->recordUrl(null)
             ->columns([
-                TextColumn::make("status")
-                    ->label("Status")
+                TextColumn::make('status')
+                    ->label('Status')
                     ->searchable()
                     ->sortable()
                     ->badge()
 
-                    ->size("10px")
+                    ->size('10px')
                     ->color(function ($record) {
                         if ($record->deleted_at) {
-                            return "danger";
+                            return 'danger';
                         }
 
-                        $dtr = DTR::where("biometric_id", $record->biometric_id)->first();
-                        return $dtr ? "success" : "danger";
+                        $dtr = DTR::where('biometric_id', $record->biometric_id)->first();
+
+                        return $dtr ? 'success' : 'danger';
                     })
                     ->state(function ($record) {
 
                         if ($record->deleted_at) {
-                            return "INACTIVE";
+                            return 'INACTIVE';
                         }
 
-                        $dtr = DTR::where("biometric_id", $record->biometric_id)->first();
-                        return $dtr ? "ACTIVE" : "INACTIVE";
+                        $dtr = DTR::where('biometric_id', $record->biometric_id)->first();
+
+                        return $dtr ? 'ACTIVE' : 'INACTIVE';
                     }),
 
-                TextColumn::make("biometric_id")
-                    ->label("Biometric ID")
+                TextColumn::make('biometric_id')
+                    ->label('Biometric ID')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("first_name")
-                    ->label("First Name")
+                TextColumn::make('first_name')
+                    ->label('First Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("last_name")
-                    ->label("Last Name")
+                TextColumn::make('last_name')
+                    ->label('Last Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("middle_name")
-                    ->label("Middle Name")
+                TextColumn::make('middle_name')
+                    ->label('Middle Name')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("position")
-                    ->label("Position")
+                TextColumn::make('position')
+                    ->label('Position')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("email")
-                    ->label("Email")
+                TextColumn::make('email')
+                    ->label('Email')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("contact_number")
-                    ->label("Contact Number")
+                TextColumn::make('contact_number')
+                    ->label('Contact Number')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("agency")
-                    ->label("Agency")
+                TextColumn::make('agency')
+                    ->label('Agency')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("created_at")
-                    ->label("Created At")
+                TextColumn::make('created_at')
+                    ->label('Created At')
                     ->since()
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make("username")
-                    ->label("Username")
+                TextColumn::make('username')
+                    ->label('Username')
                     ->searchable()
                     ->sortable()
                     ->toggleable(),
@@ -103,9 +104,9 @@ class ExternalListsTable
             ])
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->recordActions([
-                Action::make("Print_DTR")
-                    ->label("Print DTR")
-                    ->icon("heroicon-o-printer")
+                Action::make('Print_DTR')
+                    ->label('Print DTR')
+                    ->icon('heroicon-o-printer')
                     ->schema([
                         Select::make('month')
                             ->options([
@@ -126,30 +127,31 @@ class ExternalListsTable
                         Select::make('year')
                             ->options(function () {
                                 $years = range(date('Y') - 3, date('Y') + 3);
+
                                 return array_combine($years, $years);
                             })
-                            ->required()
+                            ->required(),
                     ])
                     ->modalWidth('md')
                     ->modalFooterActionsAlignment(Alignment::End)
                     ->action(function ($record, array $data) {
 
-                        $url = "https://umis.zcmc.online/generateDtr?" .
-                            "biometric_id=[" . $record->biometric_id .
-                            "]&monthof=" . $data['month'] .
-                            "&yearof=" . $data['year'] .
-                            "&view=2&frontview=0&whole_month=1&ext=" . $record->id;
+                        $url = 'https://umis.zcmc.online/generateDtr?'.
+                            'biometric_id=['.$record->biometric_id.
+                            ']&monthof='.$data['month'].
+                            '&yearof='.$data['year'].
+                            '&view=2&frontview=0&whole_month=1&ext='.$record->id;
 
                         // Trigger download in the browser
                         return redirect($url);
                     }),
 
-                Action::make("viewSchedule")
-                    ->label("View Schedule")
-                    ->icon("heroicon-o-eye")
-                    ->color("gray")
-                    ->url(fn($record): string => ViewSchedule::getUrl([
-                        'biometric_id' => $record->biometric_id
+                Action::make('viewSchedule')
+                    ->label('View Schedule')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn ($record): string => ViewSchedule::getUrl([
+                        'biometric_id' => $record->biometric_id,
                     ]))
                     ->openUrlInNewTab(),
             ])

@@ -11,13 +11,14 @@ class administratorMiddleware
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!auth('administrator')->check()) {
+        if (! auth('administrator')->check()) {
             return redirect()->route('portal.login');
         }
+
         return $next($request);
     }
 }

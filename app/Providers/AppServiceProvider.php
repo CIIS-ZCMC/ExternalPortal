@@ -3,9 +3,9 @@
 namespace App\Providers;
 
 use App\Custom\CustomLogoutResponse;
-use Illuminate\Support\ServiceProvider;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {

@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\ExternalEmployees;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
 
 class MyScheduleCalendar extends Page
@@ -24,12 +25,12 @@ class MyScheduleCalendar extends Page
     public function mount(): void
     {
         $this->employee = Auth::guard('external')->user();
-        if (!$this->employee) {
+        if (! $this->employee) {
             abort(403);
         }
     }
 
-    public function getSubheading(): string|\Illuminate\Contracts\Support\Htmlable|null
+    public function getSubheading(): string|Htmlable|null
     {
         return 'Interactive view of your plotted duty shifts and office hours.';
     }

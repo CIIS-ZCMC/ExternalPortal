@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\Administrator;
+use App\Models\ExternalEmployees;
+use App\Models\User;
+
 return [
 
     /*
@@ -50,7 +54,6 @@ return [
             'provider' => 'administrator_users',
         ],
 
-
     ],
 
     /*
@@ -73,17 +76,17 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         'external_users' => [
             'driver' => 'eloquent',
-            'model' => App\Models\ExternalEmployees::class,
+            'model' => ExternalEmployees::class,
         ],
 
         'administrator_users' => [
             'driver' => 'eloquent',
-            'model' => App\Models\Administrator::class,
+            'model' => Administrator::class,
         ],
 
     ],

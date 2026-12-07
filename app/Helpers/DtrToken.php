@@ -8,6 +8,6 @@ class DtrToken
     {
         $secret = config('dtr.access_token');
 
-        return hash('sha256', $secret . date('Y-m-d H'));
+        return hash('sha256', $secret.date('Y-m-d H'));
     }
 }

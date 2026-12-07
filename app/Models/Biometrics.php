@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Biometrics extends Model
 {
-
     protected $table = 'biometrics';
 
     protected $fillable = [

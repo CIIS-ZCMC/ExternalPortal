@@ -8,7 +8,6 @@ use App\Filament\AdministratorPanel\Resources\Administrators\Pages\ListAdministr
 use App\Filament\AdministratorPanel\Resources\Administrators\Schemas\AdministratorsForm;
 use App\Filament\AdministratorPanel\Resources\Administrators\Tables\AdministratorsTable;
 use App\Models\Administrator;
-
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -37,6 +36,7 @@ class AdministratorsResource extends Resource
         if ($user && $user->role === 1) {
             return true;
         }
+
         return false;
     }
 

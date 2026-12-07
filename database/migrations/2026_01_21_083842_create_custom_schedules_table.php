@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::connection('external_employees')->hasTable('custom_schedules')) {
+        if (! Schema::connection('external_employees')->hasTable('custom_schedules')) {
             Schema::connection('external_employees')->create('custom_schedules', function (Blueprint $table) {
                 $table->id();
                 $table->string('portal_setting_id')->nullable();

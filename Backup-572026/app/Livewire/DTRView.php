@@ -2,46 +2,36 @@
 
 namespace App\Livewire;
 
-use App\Models\DeviceLogs;
-use App\Models\DTR as DailyTimeRecord;
-use DB;
-use Filament\Actions\BulkActionGroup;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
-use Filament\Forms\Components\DatePicker;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
-use Illuminate\Contracts\Support\Htmlable;
-use Filament\Actions\Action;
-use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Actions\HeaderActionsPosition;
 use App\Models\CustomSchedule;
 use App\Models\ExternalEmployeeSchedule;
 use App\Models\PortalSetting;
-use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Grid;
+use Carbon\Carbon;
+use DB;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Repeater;
 use Filament\Schemas\Components\Grid as ComponentsGrid;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Actions\HeaderActionsPosition;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 
-
 class DTRView extends TableWidget
 {
-
-
     protected $listeners = ['applyFilter' => 'ApplyFilter'];
 
     public int $month;
+
     public int $year;
 
     public function getTableHeading(): string|Htmlable|null
@@ -55,7 +45,6 @@ class DTRView extends TableWidget
             </div>
         ');
     }
-  
 
     public function getColumnSpan(): int|string|array
     {
@@ -67,7 +56,6 @@ class DTRView extends TableWidget
         $this->month = now()->month;
         $this->year = now()->year;
     }
-
 
     public function ApplyFilter($month, $year)
     {
@@ -90,18 +78,16 @@ class DTRView extends TableWidget
         //     ]);
         // });
 
-        $devicelogs = DB::select("SELECT * FROM device_logs WHERE biometric_id = ? AND Month(dtr_date) = ? AND YEAR(dtr_date) = ?", [
+        $devicelogs = DB::select('SELECT * FROM device_logs WHERE biometric_id = ? AND Month(dtr_date) = ? AND YEAR(dtr_date) = ?', [
             $biometric_id,
             $this->month,
-            $this->year
+            $this->year,
         ]);
 
-        $schedule = ExternalEmployeeSchedule::where("external_employee_id", Auth::user()->id)
-            ->whereMonth("dtr_date", $this->month)
-            ->whereYear("dtr_date", $this->year)
+        $schedule = ExternalEmployeeSchedule::where('external_employee_id', Auth::user()->id)
+            ->whereMonth('dtr_date', $this->month)
+            ->whereYear('dtr_date', $this->year)
             ->get();
-
-
 
         $dtRecords = collect($devicelogs)
             ->sortBy('date_time')
@@ -112,17 +98,16 @@ class DTRView extends TableWidget
                 $sortedLogs = $logs->sortBy('date_time')->values();
 
                 return [
-                    'id'         => $sortedLogs->first()->id,
-                    'dtr_date'   => $date,
-                    'first_in'   => $sortedLogs->get(0)->date_time ?? null,
-                    'first_out'  => $sortedLogs->get(1)->date_time ?? null,
-                    'second_in'  => $sortedLogs->get(2)->date_time ?? null,
+                    'id' => $sortedLogs->first()->id,
+                    'dtr_date' => $date,
+                    'first_in' => $sortedLogs->get(0)->date_time ?? null,
+                    'first_out' => $sortedLogs->get(1)->date_time ?? null,
+                    'second_in' => $sortedLogs->get(2)->date_time ?? null,
                     'second_out' => $sortedLogs->get(3)->date_time ?? null,
-                    'has_schedule' => $schedule->where("dtr_date", $date)->count(),
+                    'has_schedule' => $schedule->where('dtr_date', $date)->count(),
                 ];
             })
             ->values();
-
 
         $filterData = $this->tableFilters['dtr_date_filter'] ?? [];
         $selectedDate = $filterData['selected_date'] ?? null;
@@ -137,34 +122,35 @@ class DTRView extends TableWidget
 
     public function table(Table $table): Table
     {
-        $isUnderMaintenance = false; //Auth::guard("external")->user()->biometric_id !== 8010;
+        $isUnderMaintenance = false; // Auth::guard("external")->user()->biometric_id !== 8010;
+
         return $table
-            ->records(fn() => $this->getDtrRecords())
+            ->records(fn () => $this->getDtrRecords())
             ->columns([
                 TextColumn::make('dtr_date')
                     ->label('Weekday')
                     ->searchable()
                     ->sortable()
                     ->formatStateUsing(function ($state) {
-                        return Carbon::parse($state)->format('d') . " | " . Carbon::parse($state)->format('D');
+                        return Carbon::parse($state)->format('d').' | '.Carbon::parse($state)->format('D');
                     }),
                 TextColumn::make('first_in')->label('Arrival/Departure')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('first_out')->label('Arrival/Departure')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('second_in')->label('Arrival/Departure')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 TextColumn::make('second_out')->label('Arrival/Departure')->searchable()
-                    ->formatStateUsing(fn($state) => Carbon::parse($state)->format('h:i A'))
+                    ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('h:i A'))
                     ->sortable(),
                 IconColumn::make('has_schedule')
                     ->label('Has Schedule')
-                    ->tooltip(fn($state): ?string => $state ? 'Has schedule' : 'No schedule found, Please process schedule first as this will not be displayed in printouts')
-                    ->icon(fn($state): ?string => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
-                    ->color(fn($state): ?string => $state ? 'success' : 'danger'),
+                    ->tooltip(fn ($state): ?string => $state ? 'Has schedule' : 'No schedule found, Please process schedule first as this will not be displayed in printouts')
+                    ->icon(fn ($state): ?string => $state ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
+                    ->color(fn ($state): ?string => $state ? 'success' : 'danger'),
 
                 // TextColumn::make('undertime')->label('Undertime')->searchable()
                 //     ->sortable(),
@@ -173,19 +159,20 @@ class DTRView extends TableWidget
 
             ])
             ->filters([
-                Filter::make("dtr_date_filter") // Give it a unique name
+                Filter::make('dtr_date_filter') // Give it a unique name
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
                         if ($data['selected_date'] ?? null) {
-                            $indicators[] = 'Date: ' . Carbon::parse($data['selected_date'])->toFormattedDateString();
+                            $indicators[] = 'Date: '.Carbon::parse($data['selected_date'])->toFormattedDateString();
                         }
+
                         return $indicators;
                     })
                     ->schema([
-                        DatePicker::make("selected_date")
-                            ->label("Select Date")
+                        DatePicker::make('selected_date')
+                            ->label('Select Date')
                             ->live(), // Ensures the table refreshes when changed
-                    ])
+                    ]),
             ])
             ->emptyStateHeading('No DTR Found')
             ->headerActionsPosition(HeaderActionsPosition::Bottom)
@@ -206,13 +193,13 @@ class DTRView extends TableWidget
                 //         // Trigger download in the browser
                 //         $this->dispatch('open-new-tab', ['url' => $url]);
                 //     }),
-                Action::make("is_shifting_action")
-                    ->hidden(fn() => $isUnderMaintenance ? true : false || $this->getDtrRecords()->count() == 0)
-                    ->label("Print DTR")
-                    //->modalDescription("Since this schedule is not pre-defined, please specify if it follows a shifting pattern or manually designate specific dates for customized scheduling to ensure accurate DTR generation.")
-                    ->color("info")
+                Action::make('is_shifting_action')
+                    ->hidden(fn () => $isUnderMaintenance ? true : false || $this->getDtrRecords()->count() == 0)
+                    ->label('Print DTR')
+                    // ->modalDescription("Since this schedule is not pre-defined, please specify if it follows a shifting pattern or manually designate specific dates for customized scheduling to ensure accurate DTR generation.")
+                    ->color('info')
                     ->icon(Heroicon::CalendarDays)
-                    ->modalWidth("lg")
+                    ->modalWidth('lg')
                     // ->schema([
 
                     //     Section::make()
@@ -231,7 +218,6 @@ class DTRView extends TableWidget
 
                     //         ]),
 
-
                     //     Repeater::make('monthly_schedules')
                     //         ->hidden(fn($get) => $get('schedule_type') == 'normal' || $get('schedule_type') == 'shifting')
                     //         ->label('Add date to be set as shifting schedule')
@@ -244,8 +230,6 @@ class DTRView extends TableWidget
                     //                         ->required(),
 
                     //                     // The Shifting Toggle
-
-
 
                     //                 ])
                     //                 ->columns(1),
@@ -267,16 +251,16 @@ class DTRView extends TableWidget
                             ->where('month', $this->month)
                             ->where('year', $this->year)
                             ->first();
-                        if (!$portal) {
+                        if (! $portal) {
                             $portal = PortalSetting::create([
                                 'external_employee_id' => Auth::user()->id,
-                                'schedule_type' =>"normal",
+                                'schedule_type' => 'normal',
                                 'month' => $this->month,
                                 'year' => $this->year,
                             ]);
                         }
                         $portal->update([
-                            'schedule_type' => "normal",
+                            'schedule_type' => 'normal',
                             'month' => $this->month,
                             'year' => $this->year,
                         ]);
@@ -303,11 +287,11 @@ class DTRView extends TableWidget
                         //         })->delete();
                         // }
 
-                        $url = "http://umis.zcmc.online/generateDtr?" .
-                            "biometric_id=[" . Auth::user()->biometric_id .
-                            "]&monthof=" . $this->month .
-                            "&yearof=" . $this->year .
-                            "&view=2&frontview=0&whole_month=1&ext=" . Auth::user()->id;
+                        $url = 'http://umis.zcmc.online/generateDtr?'.
+                            'biometric_id=['.Auth::user()->biometric_id.
+                            ']&monthof='.$this->month.
+                            '&yearof='.$this->year.
+                            '&view=2&frontview=0&whole_month=1&ext='.Auth::user()->id;
 
                         // $url = "https://umis.zcmc.online/generateDtr?" .
                         //     "biometric_id=[" . Auth::user()->biometric_id .
@@ -318,7 +302,6 @@ class DTRView extends TableWidget
                         // Trigger download in the browser
                         $this->dispatch('open-new-tab', ['url' => $url]);
                     }),
-
 
             ])
             ->recordActions([])

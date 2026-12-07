@@ -36,24 +36,28 @@ class ShiftPresetsResource extends Resource
     public static function canViewAny(): bool
     {
         $user = auth('administrator')->user();
+
         return $user && ($user->isSuperAdmin() || $user->hasPermission('manage_shift_presets'));
     }
 
     public static function canCreate(): bool
     {
         $user = auth('administrator')->user();
+
         return $user && ($user->isSuperAdmin() || $user->hasPermission('manage_shift_presets'));
     }
 
     public static function canEdit($record): bool
     {
         $user = auth('administrator')->user();
+
         return $user && ($user->isSuperAdmin() || $user->hasPermission('manage_shift_presets'));
     }
 
     public static function canDelete($record): bool
     {
         $user = auth('administrator')->user();
+
         return $user && ($user->isSuperAdmin() || $user->hasPermission('manage_shift_presets'));
     }
 

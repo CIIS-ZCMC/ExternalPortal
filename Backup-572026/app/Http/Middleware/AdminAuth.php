@@ -11,18 +11,19 @@ class AdminAuth
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (session()->has("admin_user")) {
+        if (session()->has('admin_user')) {
 
-            if ($request->is("admin")) {
+            if ($request->is('admin')) {
                 return redirect('/admin/users-lists');
             }
 
             return $next($request);
         }
-        return redirect()->route("admin.login");
+
+        return redirect()->route('admin.login');
     }
 }

@@ -8,7 +8,6 @@ use App\Filament\Resources\Schedules\Pages\ListSchedules;
 use App\Filament\Resources\Schedules\Schemas\ScheduleForm;
 use App\Filament\Resources\Schedules\Tables\SchedulesTable;
 use App\Models\ExternalEmployeeSchedule;
-use App\Models\Schedule;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -23,20 +22,16 @@ class ScheduleResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'ExternalEmployeeSchedule';
 
-    protected static ?string $navigationLabel = "My Schedules";
+    protected static ?string $navigationLabel = 'My Schedules';
 
     protected static ?int $navigationSort = 2;
 
-    //protected static bool $shouldRegisterNavigation = false;
-
-
+    // protected static bool $shouldRegisterNavigation = false;
 
     public static function form(Schema $schema): Schema
     {
         return ScheduleForm::configure($schema);
     }
-
-
 
     public static function table(Table $table): Table
     {

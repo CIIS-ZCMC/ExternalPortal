@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Administrator;
 use App\Models\ExternalEmployeeApplication;
 use App\Models\ExternalEmployees;
 use App\Models\ExternalEmployeeSchedule;
+use App\Models\ShiftPreset;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,22 +23,22 @@ class ScheduleCalendarController extends Controller
     {
         $admin = Auth::guard('administrator')->user();
         if ($admin) {
-            if (!$employeeId) {
+            if (! $employeeId) {
                 return null;
             }
 
             $employee = ExternalEmployees::find($employeeId);
-            if (!$employee) {
+            if (! $employee) {
                 return null;
             }
 
             // Check agency authorization if applicable
-            if (!empty($admin->assigned_agencies)) {
+            if (! empty($admin->assigned_agencies)) {
                 $agencies = is_array($admin->assigned_agencies)
                     ? $admin->assigned_agencies
                     : json_decode($admin->assigned_agencies, true);
 
-                if (!empty($agencies) && !in_array($employee->agency, $agencies)) {
+                if (! empty($agencies) && ! in_array($employee->agency, $agencies)) {
                     return null;
                 }
             }
@@ -52,6 +52,7 @@ class ScheduleCalendarController extends Controller
             if ($employeeId && $employeeId !== $user->id) {
                 return null;
             }
+
             return $user;
         }
 
@@ -66,7 +67,7 @@ class ScheduleCalendarController extends Controller
         $employeeId = $request->query('employee_id');
         $employee = $this->getAuthorizedEmployee($employeeId ? (int) $employeeId : null);
 
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized or Employee Not Found'], 403);
         }
 
@@ -97,7 +98,7 @@ class ScheduleCalendarController extends Controller
             $dtrDate = Carbon::parse($item->dtr_date);
 
             // Shift signature based on shift type and exact duty hours
-            $shiftKey = ($isShifting ? 'S' : 'O') . '_' . substr($firstIn, 0, 5) . '_' . substr($secondOut, 0, 5);
+            $shiftKey = ($isShifting ? 'S' : 'O').'_'.substr($firstIn, 0, 5).'_'.substr($secondOut, 0, 5);
 
             if (
                 isset($activeGroups[$shiftKey]) &&
@@ -134,7 +135,7 @@ class ScheduleCalendarController extends Controller
         $groupedEvents = $completedGroups;
 
         // Load active shift presets to preserve exact custom preset colors when rendering events
-        $presets = \App\Models\ShiftPreset::active()->get();
+        $presets = ShiftPreset::active()->get();
 
         $events = collect($groupedEvents)->map(function ($group) use ($presets) {
             $isShifting = $group['is_shifting'];
@@ -146,7 +147,7 @@ class ScheduleCalendarController extends Controller
             $endStr = $group['last_date']->copy()->addDay()->toDateString();
             $inclusiveEndStr = $group['last_date']->toDateString();
 
-            $timeLabel = Carbon::parse($firstIn)->format('h:i A') . ' - ' . Carbon::parse($secondOut)->format('h:i A');
+            $timeLabel = Carbon::parse($firstIn)->format('h:i A').' - '.Carbon::parse($secondOut)->format('h:i A');
             $title = $isShifting ? "Shift: {$timeLabel}" : "Office: {$timeLabel}";
 
             // Check if there is a matching ShiftPreset by time and shifting flag
@@ -159,7 +160,7 @@ class ScheduleCalendarController extends Controller
             if ($matchedPreset) {
                 $bgColor = $matchedPreset->color ?: '#0ea5e9';
                 $borderColor = $matchedPreset->border_color ?: $matchedPreset->color ?: '#0284c7';
-                if (!empty($matchedPreset->name)) {
+                if (! empty($matchedPreset->name)) {
                     $title = $matchedPreset->name;
                 }
             } else {
@@ -229,7 +230,7 @@ class ScheduleCalendarController extends Controller
             foreach ($applications as $app) {
                 $dtrDate = Carbon::parse($app->dtr_date);
                 $normalizedCustom = $app->application_type === 'custom' ? trim((string) $app->custom_label) : '';
-                $appKey = $app->application_type . '::' . $normalizedCustom;
+                $appKey = $app->application_type.'::'.$normalizedCustom;
 
                 if (
                     isset($activeAppGroups[$appKey]) &&
@@ -267,7 +268,7 @@ class ScheduleCalendarController extends Controller
                 $inclusiveEndStr = $group['last_date']->toDateString();
 
                 return [
-                    'id' => 'app_' . $group['application_id'],
+                    'id' => 'app_'.$group['application_id'],
                     'title' => $group['calendar_label'],
                     'start' => $startStr,
                     'end' => $endStr,
@@ -300,11 +301,12 @@ class ScheduleCalendarController extends Controller
      */
     protected function getShiftDateTimeRange(string $date, string $firstIn, string $secondOut): array
     {
-        $start = Carbon::parse($date . ' ' . $firstIn);
-        $end = Carbon::parse($date . ' ' . $secondOut);
+        $start = Carbon::parse($date.' '.$firstIn);
+        $end = Carbon::parse($date.' '.$secondOut);
         if ($end->lessThanOrEqualTo($start)) {
             $end->addDay(); // Overnight or 24-hr shift
         }
+
         return [$start, $end];
     }
 
@@ -324,18 +326,14 @@ class ScheduleCalendarController extends Controller
     {
         [$start1, $end1] = $this->getShiftDateTimeRange($date, $in1, $out1);
         [$start2, $end2] = $this->getShiftDateTimeRange($date, $in2, $out2);
+
         return $this->intervalsOverlap($start1, $end1, $start2, $end2);
     }
 
     /**
      * Find if a proposed shift across [startDate, endDate] conflicts with existing shifts for an employee.
      *
-     * @param int $employeeId
-     * @param Carbon $startDate
-     * @param Carbon $endDate
-     * @param string $firstIn
-     * @param string $secondOut
-     * @param array $excludeIds Schedule IDs to ignore (e.g. schedules currently being moved)
+     * @param  array  $excludeIds  Schedule IDs to ignore (e.g. schedules currently being moved)
      * @return string|null Formatted error message if conflict exists, or null if clear.
      */
     protected function findConflictingShift(
@@ -352,7 +350,7 @@ class ScheduleCalendarController extends Controller
 
         $existingShifts = ExternalEmployeeSchedule::where('external_employee_id', $employeeId)
             ->whereBetween('dtr_date', [$windowStart, $windowEnd])
-            ->when(!empty($excludeIds), fn($q) => $q->whereNotIn('id', $excludeIds))
+            ->when(! empty($excludeIds), fn ($q) => $q->whereNotIn('id', $excludeIds))
             ->get();
 
         if ($existingShifts->isEmpty()) {
@@ -370,8 +368,9 @@ class ScheduleCalendarController extends Controller
                 [$exStart, $exEnd] = $this->getShiftDateTimeRange($ex->dtr_date, $exIn, $exOut);
 
                 if ($this->intervalsOverlap($candStart, $candEnd, $exStart, $exEnd)) {
-                    $candLabel = Carbon::parse($firstIn)->format('h:i A') . ' - ' . Carbon::parse($secondOut)->format('h:i A');
-                    $exLabel = Carbon::parse($exIn)->format('h:i A') . ' - ' . Carbon::parse($exOut)->format('h:i A');
+                    $candLabel = Carbon::parse($firstIn)->format('h:i A').' - '.Carbon::parse($secondOut)->format('h:i A');
+                    $exLabel = Carbon::parse($exIn)->format('h:i A').' - '.Carbon::parse($exOut)->format('h:i A');
+
                     return "Conflict on {$currDateStr}: Proposed shift ({$candLabel}) overlaps with existing shift ({$exLabel}) on {$ex->dtr_date}.";
                 }
             }
@@ -400,18 +399,18 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized or Employee Not Found'], 403);
         }
 
         // Clean time formats
         $firstIn = Carbon::parse($validated['first_in'])->format('H:i:s');
         $secondOut = Carbon::parse($validated['second_out'])->format('H:i:s');
-        $firstOut = !empty($validated['first_out']) ? Carbon::parse($validated['first_out'])->format('H:i:s') : null;
-        $secondIn = !empty($validated['second_in']) ? Carbon::parse($validated['second_in'])->format('H:i:s') : null;
+        $firstOut = ! empty($validated['first_out']) ? Carbon::parse($validated['first_out'])->format('H:i:s') : null;
+        $secondIn = ! empty($validated['second_in']) ? Carbon::parse($validated['second_in'])->format('H:i:s') : null;
 
         $startDate = Carbon::parse($validated['dtr_date']);
-        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+        $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
 
         $replaceExisting = $request->boolean('replace_existing');
 
@@ -471,7 +470,7 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -479,28 +478,28 @@ class ScheduleCalendarController extends Controller
             ->where('external_employee_id', $employee->id)
             ->first();
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json(['error' => 'Schedule record not found'], 404);
         }
 
         $firstIn = Carbon::parse($validated['first_in'])->format('H:i:s');
         $secondOut = Carbon::parse($validated['second_out'])->format('H:i:s');
         $startDate = Carbon::parse($validated['dtr_date']);
-        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+        $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
 
         // Collect all IDs involved if moving or resizing an existing multi-day block
-        $idsToUpdate = !empty($validated['schedule_ids']) ? $validated['schedule_ids'] : [$schedule->id];
+        $idsToUpdate = ! empty($validated['schedule_ids']) ? $validated['schedule_ids'] : [$schedule->id];
 
         // VERIFY CONFLICTS BEFORE COMMITTING MOVE OR RESIZE
         $conflict = $this->findConflictingShift($employee->id, $startDate, $endDate, $firstIn, $secondOut, $idsToUpdate);
         if ($conflict) {
             return response()->json([
-                'error' => "Cannot move schedule: " . $conflict,
+                'error' => 'Cannot move schedule: '.$conflict,
             ], 422);
         }
 
         // If dragged across days or resized to a multi-day span
-        if (!empty($validated['end_date']) && $endDate->greaterThan($startDate)) {
+        if (! empty($validated['end_date']) && $endDate->greaterThan($startDate)) {
             // Delete previous schedules in this group so any shortened/trimmed dates or moved dates are cleanly shifted
             ExternalEmployeeSchedule::whereIn('id', $idsToUpdate)
                 ->where('external_employee_id', $employee->id)
@@ -566,7 +565,7 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -574,14 +573,14 @@ class ScheduleCalendarController extends Controller
             ->where('external_employee_id', $employee->id)
             ->first();
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json(['error' => 'Schedule record not found'], 404);
         }
 
         $firstIn = Carbon::parse($validated['first_in'])->format('H:i:s');
         $secondOut = Carbon::parse($validated['second_out'])->format('H:i:s');
-        $firstOut = !empty($validated['first_out']) ? Carbon::parse($validated['first_out'])->format('H:i:s') : null;
-        $secondIn = !empty($validated['second_in']) ? Carbon::parse($validated['second_in'])->format('H:i:s') : null;
+        $firstOut = ! empty($validated['first_out']) ? Carbon::parse($validated['first_out'])->format('H:i:s') : null;
+        $secondIn = ! empty($validated['second_in']) ? Carbon::parse($validated['second_in'])->format('H:i:s') : null;
 
         $targetDate = Carbon::parse($validated['dtr_date']);
         $conflict = $this->findConflictingShift($employee->id, $targetDate, $targetDate, $firstIn, $secondOut, [$id]);
@@ -613,7 +612,7 @@ class ScheduleCalendarController extends Controller
         $employeeId = $request->query('employee_id') ?? $request->input('employee_id');
         $employee = $this->getAuthorizedEmployee($employeeId ? (int) $employeeId : null);
 
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -630,6 +629,7 @@ class ScheduleCalendarController extends Controller
 
             if ($schedule) {
                 $schedule->delete();
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Schedule shift deleted successfully.',
@@ -660,7 +660,7 @@ class ScheduleCalendarController extends Controller
         $employeeId = $request->input('employee_id');
         $employee = $this->getAuthorizedEmployee($employeeId ? (int) $employeeId : null);
 
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -747,7 +747,7 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized or Employee Not Found'], 403);
         }
 
@@ -760,7 +760,7 @@ class ScheduleCalendarController extends Controller
         }
 
         $startDate = Carbon::parse($validated['dtr_date']);
-        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+        $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
 
         $curr = $startDate->copy();
         while ($curr->lessThanOrEqualTo($endDate)) {
@@ -800,7 +800,7 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -808,11 +808,11 @@ class ScheduleCalendarController extends Controller
             ->where('external_employee_id', $employee->id)
             ->first();
 
-        if (!$application) {
+        if (! $application) {
             return response()->json(['error' => 'Application mark not found'], 404);
         }
 
-        $idsToReplace = !empty($validated['application_ids']) ? $validated['application_ids'] : [$application->id];
+        $idsToReplace = ! empty($validated['application_ids']) ? $validated['application_ids'] : [$application->id];
         $existingDates = ExternalEmployeeApplication::whereIn('id', $idsToReplace)
             ->where('external_employee_id', $employee->id)
             ->pluck('dtr_date');
@@ -821,7 +821,7 @@ class ScheduleCalendarController extends Controller
         $customLabel = $application->custom_label;
 
         $startDate = Carbon::parse($validated['dtr_date']);
-        $endDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
+        $endDate = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : $startDate;
 
         // Remove previous span rows
         ExternalEmployeeApplication::whereIn('id', $idsToReplace)
@@ -873,7 +873,7 @@ class ScheduleCalendarController extends Controller
         ]);
 
         $employee = $this->getAuthorizedEmployee((int) $validated['employee_id']);
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -887,7 +887,7 @@ class ScheduleCalendarController extends Controller
 
         $applyScope = $validated['apply_scope'] ?? 'single';
 
-        if ($applyScope === 'all_span' && !empty($validated['application_ids'])) {
+        if ($applyScope === 'all_span' && ! empty($validated['application_ids'])) {
             $rows = ExternalEmployeeApplication::whereIn('id', $validated['application_ids'])
                 ->where('external_employee_id', $employee->id)
                 ->get();
@@ -921,13 +921,13 @@ class ScheduleCalendarController extends Controller
             ->where('dtr_date', $targetDate->toDateString())
             ->first();
 
-        if (!$application) {
+        if (! $application) {
             $application = ExternalEmployeeApplication::where('id', $id)
                 ->where('external_employee_id', $employee->id)
                 ->first();
         }
 
-        if (!$application) {
+        if (! $application) {
             return response()->json(['error' => 'Application mark not found'], 404);
         }
 
@@ -965,7 +965,7 @@ class ScheduleCalendarController extends Controller
         $employeeId = $request->query('employee_id') ?? $request->input('employee_id');
         $employee = $this->getAuthorizedEmployee($employeeId ? (int) $employeeId : null);
 
-        if (!$employee) {
+        if (! $employee) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 

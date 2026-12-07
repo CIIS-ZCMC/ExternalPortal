@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\ExternalEmployees;
-use Laravel\Socialite\Facades\Socialite;
-use App\Models\User;
-use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Socialite\Facades\Socialite;
 
 class GoogleController extends Controller
 {
@@ -19,25 +19,25 @@ class GoogleController extends Controller
     {
         $googleUser = Socialite::driver('google')?->user();
 
-        if (!$googleUser) {
+        if (! $googleUser) {
             return redirect()->route('portal.login');
         }
 
         $user = ExternalEmployees::where('email', $googleUser->getEmail())->first();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('google.notFound', ['email' => $googleUser->getEmail()]);
         }
 
         if (is_null($user->email_verified_at)) {
-            $user->update(['email_verified_at' => \Carbon\Carbon::now()]);
+            $user->update(['email_verified_at' => Carbon::now()]);
         }
 
         $googleProfile = [
             'email' => $googleUser->getEmail(),
             'name' => $googleUser->getName(),
             'avatar' => $googleUser->getAvatar(),
-            'id' => $googleUser->getId()
+            'id' => $googleUser->getId(),
         ];
 
         // Check if 2FA is active
@@ -53,7 +53,8 @@ class GoogleController extends Controller
         }
 
         Auth::guard('external')->login($user);
-        session()->put("userToken_", $googleProfile);
+        session()->put('userToken_', $googleProfile);
+
         return redirect('/portal');
     }
 

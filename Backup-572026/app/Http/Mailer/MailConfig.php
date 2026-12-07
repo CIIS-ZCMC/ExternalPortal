@@ -3,7 +3,6 @@
 namespace App\Http\Mailer;
 
 use League\OAuth2\Client\Provider\Google;
-use PHPMailer\PHPMailer\Exception;
 use PHPMailer\PHPMailer\OAuth;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
@@ -11,24 +10,30 @@ use PHPMailer\PHPMailer\SMTP;
 class MailConfig
 {
     private $client_id;
+
     private $client_secret;
+
     private $token;
+
     private $provider;
+
     private $sys_email;
+
     private $from_System;
 
     public function __construct()
     {
-        $this->client_id = env("GOOGLE_API_CLIENT_ID");
-        $this->client_secret = env("GOOGLE_API_CLIENT_SECRET");
-        $this->token = env("SYSTEM_EMAIL_TOKEN");
-        $this->sys_email = "ciis.zcmc@gmail.com";
-        $this->from_System = "ZCMC Portal";
+        $this->client_id = env('GOOGLE_API_CLIENT_ID');
+        $this->client_secret = env('GOOGLE_API_CLIENT_SECRET');
+        $this->token = env('SYSTEM_EMAIL_TOKEN');
+        $this->sys_email = 'ciis.zcmc@gmail.com';
+        $this->from_System = 'ZCMC Portal';
         $this->provider = new Google([
             'clientId' => $this->client_id,
             'clientSecret' => $this->client_secret,
         ]);
     }
+
     public function send($data)
     {
         $mail = new PHPMailer(true);

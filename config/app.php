@@ -16,7 +16,7 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     'dtr_api_url' => env('DTR_API_URL', 'https://dtr-service.zcmc.online'),
-    'access_token'=>env('DTR_ACCESS_TOKEN','DTRtoken'),
+    'access_token' => env('DTR_ACCESS_TOKEN', 'DTRtoken'),
 
     /*
     |--------------------------------------------------------------------------

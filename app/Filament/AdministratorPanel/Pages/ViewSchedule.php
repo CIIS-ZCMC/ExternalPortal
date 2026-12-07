@@ -3,9 +3,11 @@
 namespace App\Filament\AdministratorPanel\Pages;
 
 use App\Livewire\FilterWidget;
+use App\Livewire\ViewScheduleAdminWidget;
 use App\Models\ExternalEmployees;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
+use Illuminate\Contracts\Support\Htmlable;
 
 class ViewSchedule extends Page
 {
@@ -29,13 +31,13 @@ class ViewSchedule extends Page
             $this->employee = ExternalEmployees::where('biometric_id', $this->biometric_id)->first();
         }
 
-        if ($admin && !empty($admin->assigned_agencies)) {
+        if ($admin && ! empty($admin->assigned_agencies)) {
             $agencies = is_array($admin->assigned_agencies)
                 ? $admin->assigned_agencies
                 : json_decode($admin->assigned_agencies, true);
 
-            if (!empty($agencies)) {
-                if ($this->employee && !in_array($this->employee->agency, $agencies)) {
+            if (! empty($agencies)) {
+                if ($this->employee && ! in_array($this->employee->agency, $agencies)) {
                     abort(403, 'You are not authorized to view employees from this agency.');
                 }
             }
@@ -47,15 +49,16 @@ class ViewSchedule extends Page
         $this->activeTab = $tab;
     }
 
-    public function getTitle(): string|\Illuminate\Contracts\Support\Htmlable
+    public function getTitle(): string|Htmlable
     {
         if ($this->employee) {
             return "Duty Schedule: {$this->employee->name} (PIN: {$this->employee->biometric_id})";
         }
+
         return $this->biometric_id ? "Duty Schedule: PIN {$this->biometric_id}" : 'Employee Duty Schedule';
     }
 
-    public function getSubheading(): string|\Illuminate\Contracts\Support\Htmlable|null
+    public function getSubheading(): string|Htmlable|null
     {
         return 'Interactive calendar shifting schedule management with drag-and-drop & duration adjustments.';
     }
@@ -77,7 +80,7 @@ class ViewSchedule extends Page
         if ($this->activeTab === 'table') {
             return [
                 FilterWidget::class,
-                \App\Livewire\ViewScheduleAdminWidget::make([
+                ViewScheduleAdminWidget::make([
                     'biometric_id' => $this->biometric_id,
                 ]),
             ];

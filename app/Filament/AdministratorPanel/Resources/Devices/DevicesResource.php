@@ -30,10 +30,10 @@ class DevicesResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'device_name';
 
-
     public static function canViewAny(): bool
     {
         $user = auth('administrator')->user();
+
         return $user && ($user->isSuperAdmin() || $user->hasPermission('manage_devices'));
     }
 

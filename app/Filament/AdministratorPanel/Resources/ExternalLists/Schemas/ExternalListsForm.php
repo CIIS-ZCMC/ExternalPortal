@@ -3,7 +3,6 @@
 namespace App\Filament\AdministratorPanel\Resources\ExternalLists\Schemas;
 
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
