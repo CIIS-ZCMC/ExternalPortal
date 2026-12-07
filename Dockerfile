@@ -117,6 +117,7 @@ foreach ($lines as $line) {
 $alwaysCheck = [
     "APP_NAME","APP_ENV","APP_KEY","APP_DEBUG","APP_URL",
     "DB_CONNECTION","DB_HOST","DB_PORT","DB_DATABASE","DB_USERNAME","DB_PASSWORD",
+    "DB_HOST2","DB_PORT2","DB_DATABASE2","DB_USERNAME2","DB_PASSWORD2",
     "REDIS_CLIENT","REDIS_HOST","REDIS_PORT","REDIS_PASSWORD",
     "CACHE_STORE","QUEUE_CONNECTION","SESSION_DRIVER","BROADCAST_CONNECTION",
     "FILESYSTEM_DISK",
@@ -137,7 +138,6 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 php artisan event:cache
-php artisan migrate --force
 
 if [ $# -gt 0 ]; then
     exec "$@"
