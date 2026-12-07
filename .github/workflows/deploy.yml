@@ -1,0 +1,100 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    runs-on: external-portal
+    if: github.ref == 'refs/heads/master'
+    environment:
+      name: production
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image tag
+        id: image
+        run: |
+          echo "tag=ghcr.io/ciis-zcmc/externalportal:latest" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        id: deploy
+        env:
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+          APP_PORT: ${{ secrets.APP_PORT }}
+          APP_ENV: ${{ secrets.APP_ENV }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+          APP_URL: ${{ secrets.APP_URL || 'https://external-portal.zcmc.online' }}
+          APP_DEBUG: ${{ secrets.APP_DEBUG }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          REDIS_HOST: ${{ secrets.REDIS_HOST }}
+          REDIS_PORT: ${{ secrets.REDIS_PORT }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          # Pull the new image
+          docker compose -f docker-compose.prod.yml pull app queue-worker scheduler
+
+          # Start Redis first (required by app, queue-worker, scheduler)
+          docker compose -f docker-compose.prod.yml up -d --no-deps redis
+
+          # Run migrations
+          docker compose -f docker-compose.prod.yml run --rm --no-deps app php artisan migrate --force
+
+          # Recreate services (rolling)
+          docker compose -f docker-compose.prod.yml up -d --no-deps app
+          docker compose -f docker-compose.prod.yml up -d --no-deps queue-worker
+          docker compose -f docker-compose.prod.yml up -d --no-deps scheduler
+
+          # Restart queue workers
+          docker compose -f docker-compose.prod.yml exec -T app php artisan queue:restart || true
+
+          # Prune dangling images
+          docker image prune -f
+
+  notify:
+    name: Notify Deploy Result
+    runs-on: external-portal
+    needs: deploy
+    if: always() && !cancelled() && needs.deploy.result != 'skipped'
+    steps:
+      - name: Determine result
+        id: result
+        run: |
+          DEPLOY="${{ needs.deploy.result || 'skipped' }}"
+          if [ "$DEPLOY" = "success" ]; then
+            echo "status=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create deployment summary
+        run: |
+          echo "## Deployment Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Environment | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|-------------|--------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Production | ${{ needs.deploy.result || 'skipped' }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Overall:** ${{ steps.result.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
