@@ -200,7 +200,13 @@
                         </svg>
                         <div class="flex-1">
                             <p class="font-semibold">Authentication Notice</p>
-                            <p class="text-xs text-rose-700 mt-0.5 leading-relaxed">{{ session('error') }}</p>
+                            @if (session('lockout_seconds'))
+                                <p id="lockoutNotice" class="text-xs text-rose-700 mt-0.5 leading-relaxed">
+                                    Too many failed login attempts. You can sign in again in <span id="lockoutCountdown" class="font-bold">{{ session('lockout_seconds') }}</span> seconds.
+                                </p>
+                            @else
+                                <p class="text-xs text-rose-700 mt-0.5 leading-relaxed">{{ session('error') }}</p>
+                            @endif
                         </div>
                     </div>
                 @endif
@@ -370,6 +376,36 @@
             btnText.textContent = "Verifying Credentials...";
             btnSpinner.classList.remove("hidden");
         });
+
+        @if (session('lockout_seconds'))
+            let remainingLockout = {{ (int) session('lockout_seconds') }};
+            const lockoutCountdown = document.getElementById("lockoutCountdown");
+            const lockoutNotice = document.getElementById("lockoutNotice");
+
+            if (remainingLockout > 0) {
+                loginBtn.disabled = true;
+                loginBtn.classList.add("submitting-state");
+                btnText.textContent = `Try again in ${remainingLockout}s`;
+
+                const lockoutTimer = setInterval(() => {
+                    remainingLockout -= 1;
+                    if (remainingLockout <= 0) {
+                        clearInterval(lockoutTimer);
+                        loginBtn.disabled = false;
+                        loginBtn.classList.remove("submitting-state");
+                        btnText.textContent = "Sign In to Portal";
+                        if (lockoutNotice) {
+                            lockoutNotice.textContent = "Cooldown finished. You can sign in again now.";
+                        }
+                    } else {
+                        if (lockoutCountdown) {
+                            lockoutCountdown.textContent = remainingLockout;
+                        }
+                        btnText.textContent = `Try again in ${remainingLockout}s`;
+                    }
+                }, 1000);
+            }
+        @endif
     </script>
 </body>
 

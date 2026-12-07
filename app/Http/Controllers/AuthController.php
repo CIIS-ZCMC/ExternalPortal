@@ -9,9 +9,15 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public const MAX_LOGIN_ATTEMPTS = 5;
+
+    public const LOGIN_LOCKOUT_SECONDS = 60;
+
     public function ValidateLogin($redirect)
     {
         $adminAccounts = json_decode(file_get_contents(base_path('Admin_Accounts.json')));
@@ -166,8 +172,19 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->only('username', 'password');
+        $throttleKey = Str::transliterate(Str::lower((string) ($credentials['username'] ?? '')).'|'.$request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return redirect()->route('portal.login')
+                ->withInput($request->only('username'))
+                ->with('lockout_seconds', $seconds)
+                ->with('error', "Too many failed login attempts. You can sign in again in {$seconds} seconds.");
+        }
 
         if (Auth::guard('external')->validate($credentials)) {
+            RateLimiter::clear($throttleKey);
             $user = ExternalEmployees::where('username', $credentials['username'])->first();
 
             if ($user && is_null($user->email_verified_at)) {
@@ -192,6 +209,7 @@ class AuthController extends Controller
         }
 
         if (Auth::guard('administrator')->validate($credentials)) {
+            RateLimiter::clear($throttleKey);
             $admin = Administrator::where('username', $credentials['username'])->first();
 
             if ($admin && ($admin->is_2fa_enabled ?? false)) {
@@ -210,7 +228,20 @@ class AuthController extends Controller
             return redirect('/administratorPanel');
         }
 
-        return redirect()->route('portal.login')->with('error', 'Invalid username or password');
+        RateLimiter::hit($throttleKey, self::LOGIN_LOCKOUT_SECONDS);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return redirect()->route('portal.login')
+                ->withInput($request->only('username'))
+                ->with('lockout_seconds', $seconds)
+                ->with('error', "Too many failed login attempts. You can sign in again in {$seconds} seconds.");
+        }
+
+        return redirect()->route('portal.login')
+            ->withInput($request->only('username'))
+            ->with('error', 'Invalid username or password');
     }
 
     public function SaveUser($user, $isVerified = false)
