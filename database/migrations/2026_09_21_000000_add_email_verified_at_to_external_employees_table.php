@@ -12,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! Schema::hasTable('external_employees')) {
+            return;
+        }
+
         Schema::table('external_employees', function (Blueprint $table) {
             if (! Schema::hasColumn('external_employees', 'email_verified_at')) {
                 $table->timestamp('email_verified_at')->nullable()->after('email');
@@ -31,6 +35,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (! Schema::hasTable('external_employees')) {
+            return;
+        }
+
         Schema::table('external_employees', function (Blueprint $table) {
             if (Schema::hasColumn('external_employees', 'email_verified_at')) {
                 $table->dropColumn('email_verified_at');
