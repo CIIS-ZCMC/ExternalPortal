@@ -47,7 +47,9 @@ RUN install-php-extensions \
     pcntl \
     bcmath \
     opcache \
-    redis
+    redis \
+    soap \
+    sockets
 
 # Production opcache config
 RUN { \
